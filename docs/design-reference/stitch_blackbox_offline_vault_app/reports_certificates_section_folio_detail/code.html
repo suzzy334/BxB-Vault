@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reports & Certificates Suite — Section & Folio Detail</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            vault: {
+              paper: '#F4F2ED',
+              'paper-well': '#EAE7DF',
+              'paper-darker': '#E2DED5',
+              surface: '#FFFFFF',
+              ink: '#16171A',
+              'ink-hover': '#24272C',
+              terracotta: '#B86B35',
+              'terracotta-dark': '#8C4E22',
+              'terracotta-tint': '#F7EFE9',
+              sage: '#2D6A4F',
+              'sage-tint': '#E8F3EE',
+              muted: '#706E6B',
+              subtle: '#9E9B95',
+              hairline: '#E2DED5'
+            }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace']
+          },
+          boxShadow: {
+            'extrude-ink': '0 3px 0 0 #000000',
+            'extrude-terracotta': '0 3px 0 0 #8C4E22',
+            'extrude-white': '0 3px 0 0 #D3CEBE',
+            'extrude-chip': '0 2px 0 0 #D3CEBE',
+            'extrude-chip-active': '0 2px 0 0 #000000',
+            'paper-lift': '0 10px 25px -4px rgba(22, 23, 26, 0.08), 0 4px 10px -2px rgba(22, 23, 26, 0.04)',
+            'paper-stage': '0 16px 36px -6px rgba(22, 23, 26, 0.12), 0 6px 14px -3px rgba(22, 23, 26, 0.06)'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom subtle archival tilt and textures */
+    .archival-tilt-1 {
+      transform: rotate(1deg);
+    }
+    .archival-tilt-neg1 {
+      transform: rotate(-0.8deg);
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .stamp-emboss {
+      border: 1.5px dashed #B86B35;
+      color: #B86B35;
+      background: radial-gradient(circle, rgba(184, 107, 53, 0.08) 0%, rgba(184, 107, 53, 0.02) 70%, transparent 100%);
+    }
+  </style>
+</head>
+<body class="bg-[#ECE9E1] text-[#16171A] font-sans antialiased min-h-screen py-8 px-4 md:px-8 selection:bg-vault-terracotta selection:text-white">
+
+  <!-- Desktop Presentation Outer Header -->
+  <div class="max-w-[880px] mx-auto mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#D8D4C8] pb-4">
+    <div>
+      <div class="flex items-center gap-2 mb-1">
+        <span class="bg-vault-ink text-white font-mono text-[10px] tracking-widest uppercase font-bold px-2 py-0.5 rounded">BxB Vault</span>
+        <span class="text-vault-muted text-xs font-mono">RECORDS LEDGER // FOLIO ARCHIVE</span>
+        <span class="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-800 bg-[#E8F3EE] px-2 py-0.5 rounded-full border border-emerald-200">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> AIRGAP READY · LOSSLESS ENCLAVE
+        </span>
+      </div>
+      <h1 class="text-2xl font-extrabold tracking-tight text-vault-ink">Reports & Certificates Section + Folio Detail</h1>
+      <p class="text-xs text-vault-muted mt-0.5">Physical document matting, 1° archival tilt, embossed terracotta wax stamp, and encrypted folio stage.</p>
+    </div>
+    <div class="flex items-center gap-2 self-start sm:self-auto">
+      <span class="font-mono text-[11px] bg-vault-paper border border-[#D5D0C2] px-2.5 py-1 rounded text-vault-muted">
+        2 × Mobile (390 × 844 px)
+      </span>
+    </div>
+  </div>
+
+  <!-- Dual Device Workspace Grid -->
+  <div class="max-w-[880px] mx-auto flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-10">
+
+    <!-- =========================================================
+         SCREEN 1: REPORTS & CERTIFICATES SECTION
+         ========================================================= -->
+    <div class="flex flex-col items-center">
+      <div class="text-[11px] font-mono text-vault-muted mb-2 tracking-wider flex items-center gap-2 uppercase">
+        <span class="w-2 h-2 rounded-full bg-vault-terracotta"></span>
+        <span>Screen 01 · Partition Registry (Folio Grid)</span>
+      </div>
+
+      <!-- Mobile Device Shell (390 x 844 px exact viewport simulation) -->
+      <div class="w-[390px] h-[844px] bg-vault-paper rounded-[42px] p-3 shadow-2xl border-[5px] border-[#2C2D30] relative flex flex-col overflow-hidden box-border ring-1 ring-black/10">
+
+        <!-- Android Air-Gap System Status Bar -->
+        <div class="w-full pt-1 pb-1 px-4 flex items-center justify-between text-[11px] font-mono font-medium text-vault-ink shrink-0 select-none">
+          <span>09:41</span>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 bg-[#E8F3EE] text-emerald-800 border border-emerald-300/80 px-1.5 py-0.2 rounded text-[10px] font-semibold">
+              <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
+              AIRGAP
+            </span>
+            <span class="text-vault-muted">98%</span>
+            <svg class="w-4 h-2.5 border border-current rounded-sm p-[1px]" viewBox="0 0 16 8"><rect width="12" height="6" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <!-- Archival Top App Bar -->
+        <div class="w-full px-4 py-2 flex items-center justify-between border-b border-vault-hairline shrink-0">
+          <div class="flex items-center gap-2.5">
+            <button class="w-8 h-8 rounded-lg bg-vault-surface border border-vault-hairline flex items-center justify-center text-vault-ink shadow-sm active:translate-y-0.5" aria-label="Go back">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="flex items-center gap-2">
+              <h2 class="text-[17px] font-extrabold tracking-tight text-vault-ink">Reports & Certs</h2>
+              <span class="font-mono text-xs font-bold px-1.5 py-0.5 rounded bg-vault-paper-well text-vault-ink border border-[#D5D0C2]">9</span>
+            </div>
+          </div>
+          <!-- Room Lock Chip -->
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-vault-terracotta bg-vault-terracotta-tint shadow-sm text-vault-terracotta font-mono text-[10px] font-bold tracking-wide">
+            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            BIOMETRIC
+          </div>
+        </div>
+
+        <!-- Scrollable Content Viewport -->
+        <div class="flex-1 overflow-y-auto no-scrollbar px-3 pt-2.5 pb-20">
+
+          <!-- Horizontally Scrolling Subsection Chips -->
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-2 pt-0.5">
+            <!-- All -->
+            <button class="shrink-0 px-3 py-1.5 rounded-lg bg-vault-surface border border-vault-hairline text-vault-ink text-xs font-semibold shadow-extrude-chip hover:bg-[#FAF8F5]">
+              All (9)
+            </button>
+            <!-- Medical (Selected ink plate) -->
+            <button class="shrink-0 px-3.5 py-1.5 rounded-lg bg-vault-ink text-vault-paper text-xs font-bold shadow-extrude-chip-active flex items-center gap-1.5">
+              <span>Medical</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-vault-terracotta"></span>
+            </button>
+            <!-- Lab -->
+            <button class="shrink-0 px-3 py-1.5 rounded-lg bg-vault-surface border border-vault-hairline text-vault-ink text-xs font-semibold shadow-extrude-chip hover:bg-[#FAF8F5]">
+              Lab (3)
+            </button>
+            <!-- Marksheets -->
+            <button class="shrink-0 px-3 py-1.5 rounded-lg bg-vault-surface border border-vault-hairline text-vault-ink text-xs font-semibold shadow-extrude-chip hover:bg-[#FAF8F5]">
+              Marksheets
+            </button>
+            <!-- Certificates -->
+            <button class="shrink-0 px-3 py-1.5 rounded-lg bg-vault-surface border border-vault-hairline text-vault-ink text-xs font-semibold shadow-extrude-chip hover:bg-[#FAF8F5]">
+              Certificates
+            </button>
+            <!-- Insurance -->
+            <button class="shrink-0 px-3 py-1.5 rounded-lg bg-vault-surface border border-vault-hairline text-vault-ink text-xs font-semibold shadow-extrude-chip hover:bg-[#FAF8F5]">
+              Insurance
+            </button>
+            <!-- Legal -->
+            <button class="shrink-0 px-3 py-1.5 rounded-lg bg-vault-surface border border-vault-hairline text-vault-ink text-xs font-semibold shadow-extrude-chip hover:bg-[#FAF8F5]">
+              Legal
+            </button>
+          </div>
+
+          <!-- Section Sub-Header / Ledger Audit -->
+          <div class="flex items-center justify-between px-1 mt-2 mb-2.5">
+            <span class="font-mono text-[10px] uppercase font-bold text-vault-muted tracking-wider">ENCLAVE FOLIO ARCHIVE // 4 ACTIVE</span>
+            <span class="font-mono text-[10px] text-vault-terracotta flex items-center gap-1">
+              <svg class="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h2v2h-2v-2zm0-10h2v8h-2V7z"/></svg>
+              TAMPER PROOF
+            </span>
+          </div>
+
+          <!-- 2-Column Grid of Archival Folio Cards -->
+          <div class="grid grid-cols-2 gap-2.5">
+
+            <!-- Card 1: Complete Blood Count (Selected / Hero Reference) -->
+            <div class="bg-vault-paper-well border border-[#DCD7CA] rounded-xl p-2.5 flex flex-col justify-between relative shadow-sm hover:border-vault-terracotta transition-all group cursor-pointer">
+              <!-- Mat Container with 1-deg tilted document -->
+              <div class="w-full h-32 bg-[#DFD9CD] rounded-lg border border-[#D0CABA] relative overflow-hidden flex items-center justify-center p-2 mb-2">
+                <!-- Watermark Background Lines -->
+                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#16171A_1px,transparent_1px)] [background-size:6px_6px]"></div>
+
+                <!-- Tilted Document Thumbnail -->
+                <div class="w-[82px] h-[106px] bg-vault-surface rounded shadow-paper-lift border border-[#D5D0C4] p-1.5 archival-tilt-1 transition-transform group-hover:rotate-0 group-hover:scale-105 flex flex-col justify-between relative">
+                  <!-- Embossed Terracotta Corner Stamp -->
+                  <div class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full stamp-emboss flex items-center justify-center text-[6px] font-mono font-bold tracking-tighter leading-none shadow-sm z-10">
+                    SEALED
+                  </div>
+                  <!-- Mini Doc Lines -->
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between border-b border-[#EEEAE1] pb-1">
+                      <span class="w-2.5 h-2.5 bg-vault-ink rounded-[2px] flex items-center justify-center text-[5px] text-white font-bold">N</span>
+                      <span class="text-[5px] font-mono font-bold text-vault-muted">CBC-26</span>
+                    </div>
+                    <div class="w-3/4 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-1/2 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <!-- Mini Table Simulation -->
+                    <div class="mt-1 space-y-0.5 border border-[#EEEAE1] p-0.5 rounded bg-[#FAF9F5]">
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>RBC</span><span>4.92</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>WBC</span><span>7,100</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>PLT</span><span>2.8L</span></div>
+                    </div>
+                  </div>
+                  <!-- Doc Footer Stamp -->
+                  <div class="flex items-center justify-between text-[4px] font-mono text-vault-muted pt-0.5 border-t border-[#EEEAE1]">
+                    <span>BIO-ENCLAVE</span>
+                    <span class="text-vault-terracotta">SEC-1</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Card Metadata -->
+              <div class="flex-1 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center gap-1 mb-0.5">
+                    <span class="text-[9px] font-mono font-bold text-vault-terracotta bg-vault-terracotta-tint px-1 py-0.2 rounded">LAB</span>
+                    <span class="text-[10px] text-vault-muted font-mono truncate">Northline Diag.</span>
+                  </div>
+                  <h3 class="text-xs font-bold text-vault-ink leading-snug line-clamp-1">Complete Blood Count</h3>
+                </div>
+                <div class="mt-2 pt-1.5 border-t border-[#DCD7CA] flex items-center justify-between text-[9px] font-mono text-vault-muted">
+                  <span>4 pgs · 3.2 MB</span>
+                  <span class="font-bold text-vault-ink">PDF</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: B.Tech Transcript -->
+            <div class="bg-vault-paper-well border border-[#DCD7CA] rounded-xl p-2.5 flex flex-col justify-between relative shadow-sm hover:border-vault-terracotta transition-all group cursor-pointer">
+              <!-- Mat Container with -0.8 deg tilt -->
+              <div class="w-full h-32 bg-[#DFD9CD] rounded-lg border border-[#D0CABA] relative overflow-hidden flex items-center justify-center p-2 mb-2">
+                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#16171A_1px,transparent_1px)] [background-size:6px_6px]"></div>
+
+                <!-- Tilted Document Thumbnail -->
+                <div class="w-[82px] h-[106px] bg-vault-surface rounded shadow-paper-lift border border-[#D5D0C4] p-1.5 archival-tilt-neg1 transition-transform group-hover:rotate-0 group-hover:scale-105 flex flex-col justify-between relative">
+                  <div class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full stamp-emboss flex items-center justify-center text-[6px] font-mono font-bold tracking-tighter leading-none shadow-sm z-10">
+                    SEALED
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between border-b border-[#EEEAE1] pb-1">
+                      <span class="w-2.5 h-2.5 bg-vault-terracotta rounded-[2px] flex items-center justify-center text-[5px] text-white font-bold">U</span>
+                      <span class="text-[5px] font-mono font-bold text-vault-muted">TRANSCRIPT</span>
+                    </div>
+                    <div class="w-5/6 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-2/3 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <!-- Grade Grid -->
+                    <div class="mt-1 space-y-0.5 border border-[#EEEAE1] p-0.5 rounded bg-[#FAF9F5]">
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>GPA</span><span class="font-bold text-vault-ink">9.14</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>SEM VIII</span><span>PASSED</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>HONOURS</span><span>FIRST</span></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-[4px] font-mono text-vault-muted pt-0.5 border-t border-[#EEEAE1]">
+                    <span>UNIV REG</span>
+                    <span class="text-vault-terracotta">SEC-2</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Metadata -->
+              <div class="flex-1 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center gap-1 mb-0.5">
+                    <span class="text-[9px] font-mono font-bold text-slate-700 bg-slate-200 px-1 py-0.2 rounded">EDU</span>
+                    <span class="text-[10px] text-vault-muted font-mono truncate">IIT Hyderabad</span>
+                  </div>
+                  <h3 class="text-xs font-bold text-vault-ink leading-snug line-clamp-1">B.Tech Transcript</h3>
+                </div>
+                <div class="mt-2 pt-1.5 border-t border-[#DCD7CA] flex items-center justify-between text-[9px] font-mono text-vault-muted">
+                  <span>8 pgs · 5.8 MB</span>
+                  <span class="font-bold text-vault-ink">PDF</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 3: Health Policy 2026 -->
+            <div class="bg-vault-paper-well border border-[#DCD7CA] rounded-xl p-2.5 flex flex-col justify-between relative shadow-sm hover:border-vault-terracotta transition-all group cursor-pointer">
+              <!-- Mat Container with 1 deg tilt -->
+              <div class="w-full h-32 bg-[#DFD9CD] rounded-lg border border-[#D0CABA] relative overflow-hidden flex items-center justify-center p-2 mb-2">
+                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#16171A_1px,transparent_1px)] [background-size:6px_6px]"></div>
+
+                <!-- Tilted Document Thumbnail -->
+                <div class="w-[82px] h-[106px] bg-vault-surface rounded shadow-paper-lift border border-[#D5D0C4] p-1.5 archival-tilt-1 transition-transform group-hover:rotate-0 group-hover:scale-105 flex flex-col justify-between relative">
+                  <div class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full stamp-emboss flex items-center justify-center text-[6px] font-mono font-bold tracking-tighter leading-none shadow-sm z-10">
+                    SEALED
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between border-b border-[#EEEAE1] pb-1">
+                      <span class="w-2.5 h-2.5 bg-emerald-800 rounded-[2px] flex items-center justify-center text-[5px] text-white font-bold">H</span>
+                      <span class="text-[5px] font-mono font-bold text-vault-muted">POL-2026</span>
+                    </div>
+                    <div class="w-4/5 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-1/2 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="mt-1 space-y-0.5 border border-[#EEEAE1] p-0.5 rounded bg-[#FAF9F5]">
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>SUM</span><span class="font-bold text-vault-ink">₹15L</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>EXP</span><span>DEC 26</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>CASHLESS</span><span>YES</span></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-[4px] font-mono text-vault-muted pt-0.5 border-t border-[#EEEAE1]">
+                    <span>AURELIA INS</span>
+                    <span class="text-vault-terracotta">SEC-3</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Metadata -->
+              <div class="flex-1 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center gap-1 mb-0.5">
+                    <span class="text-[9px] font-mono font-bold text-emerald-800 bg-[#E8F3EE] px-1 py-0.2 rounded">INS</span>
+                    <span class="text-[10px] text-vault-muted font-mono truncate">Aurelia General</span>
+                  </div>
+                  <h3 class="text-xs font-bold text-vault-ink leading-snug line-clamp-1">Health Policy 2026</h3>
+                </div>
+                <div class="mt-2 pt-1.5 border-t border-[#DCD7CA] flex items-center justify-between text-[9px] font-mono text-vault-muted">
+                  <span>6 pgs · 2.9 MB</span>
+                  <span class="font-bold text-vault-ink">PDF</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 4: Property Deed Folio -->
+            <div class="bg-vault-paper-well border border-[#DCD7CA] rounded-xl p-2.5 flex flex-col justify-between relative shadow-sm hover:border-vault-terracotta transition-all group cursor-pointer">
+              <!-- Mat Container with -0.8 deg tilt -->
+              <div class="w-full h-32 bg-[#DFD9CD] rounded-lg border border-[#D0CABA] relative overflow-hidden flex items-center justify-center p-2 mb-2">
+                <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#16171A_1px,transparent_1px)] [background-size:6px_6px]"></div>
+
+                <!-- Tilted Document Thumbnail -->
+                <div class="w-[82px] h-[106px] bg-vault-surface rounded shadow-paper-lift border border-[#D5D0C4] p-1.5 archival-tilt-neg1 transition-transform group-hover:rotate-0 group-hover:scale-105 flex flex-col justify-between relative">
+                  <div class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full stamp-emboss flex items-center justify-center text-[6px] font-mono font-bold tracking-tighter leading-none shadow-sm z-10">
+                    SEALED
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex items-center justify-between border-b border-[#EEEAE1] pb-1">
+                      <span class="w-2.5 h-2.5 bg-vault-ink rounded-[2px] flex items-center justify-center text-[5px] text-white font-bold">L</span>
+                      <span class="text-[5px] font-mono font-bold text-vault-muted">DEED-HYD</span>
+                    </div>
+                    <div class="w-3/4 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-3/5 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="mt-1 space-y-0.5 border border-[#EEEAE1] p-0.5 rounded bg-[#FAF9F5]">
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>SURV</span><span class="font-bold text-vault-ink">#402/A</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>STAMP</span><span>PAID</span></div>
+                      <div class="flex justify-between text-[4px] font-mono text-vault-muted"><span>REG</span><span>ARCHIVE</span></div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-[4px] font-mono text-vault-muted pt-0.5 border-t border-[#EEEAE1]">
+                    <span>REGISTRY</span>
+                    <span class="text-vault-terracotta">SEC-4</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Metadata -->
+              <div class="flex-1 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-center gap-1 mb-0.5">
+                    <span class="text-[9px] font-mono font-bold text-vault-terracotta bg-vault-terracotta-tint px-1 py-0.2 rounded">LEGAL</span>
+                    <span class="text-[10px] text-vault-muted font-mono truncate">Telangana Reg.</span>
+                  </div>
+                  <h3 class="text-xs font-bold text-vault-ink leading-snug line-clamp-1">Property Deed Folio</h3>
+                </div>
+                <div class="mt-2 pt-1.5 border-t border-[#DCD7CA] flex items-center justify-between text-[9px] font-mono text-vault-muted">
+                  <span>14 pgs · 11.4 MB</span>
+                  <span class="font-bold text-vault-ink">PDF</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Offline Keystore Signature Footnote -->
+          <div class="mt-4 py-2 border-t border-vault-hairline flex items-center justify-between text-[10px] font-mono text-vault-muted">
+            <span class="flex items-center gap-1">
+              <svg class="w-3 h-3 text-vault-terracotta" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+              SHA-256 Verified Folios
+            </span>
+            <span>Zero cloud transmit</span>
+          </div>
+
+        </div>
+
+        <!-- Sticky Bottom Dual Extruded Plates -->
+        <div class="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-vault-paper via-vault-paper to-transparent pt-4">
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- Scan document (Primary Ink Plate) -->
+            <button class="h-11 px-3 rounded-xl bg-vault-ink text-vault-paper font-sans text-xs font-bold flex items-center justify-center gap-2 shadow-extrude-ink active:translate-y-0.5 active:shadow-none transition-all">
+              <svg class="w-4 h-4 text-vault-paper" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>
+              </svg>
+              <span>Scan document</span>
+            </button>
+            <!-- + Import (Secondary White Plate) -->
+            <button class="h-11 px-3 rounded-xl bg-vault-surface border border-vault-hairline text-vault-ink font-sans text-xs font-bold flex items-center justify-center gap-1.5 shadow-extrude-white active:translate-y-0.5 active:shadow-none transition-all">
+              <span class="text-sm leading-none font-extrabold text-vault-terracotta">+</span>
+              <span>Import file</span>
+            </button>
+          </div>
+          <!-- Android Gesture Bar -->
+          <div class="w-32 h-1 bg-[#16171A]/20 rounded-full mx-auto mt-2.5"></div>
+        </div>
+
+      </div>
+    </div>
+
+
+    <!-- =========================================================
+         SCREEN 2: ARCHIVAL FOLIO DETAIL ("Blood Test Report")
+         ========================================================= -->
+    <div class="flex flex-col items-center">
+      <div class="text-[11px] font-mono text-vault-muted mb-2 tracking-wider flex items-center gap-2 uppercase">
+        <span class="w-2 h-2 rounded-full bg-emerald-700"></span>
+        <span>Screen 02 · Archival Folio Stage (Inspection)</span>
+      </div>
+
+      <!-- Mobile Device Shell (390 x 844 px exact viewport simulation) -->
+      <div class="w-[390px] h-[844px] bg-vault-paper rounded-[42px] p-3 shadow-2xl border-[5px] border-[#2C2D30] relative flex flex-col overflow-hidden box-border ring-1 ring-black/10">
+
+        <!-- Android Air-Gap System Status Bar -->
+        <div class="w-full pt-1 pb-1 px-4 flex items-center justify-between text-[11px] font-mono font-medium text-vault-ink shrink-0 select-none">
+          <span>09:41</span>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 bg-[#E8F3EE] text-emerald-800 border border-emerald-300/80 px-1.5 py-0.2 rounded text-[10px] font-semibold">
+              <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor"><path d="M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>
+              AIRGAP
+            </span>
+            <span class="text-vault-muted">98%</span>
+            <svg class="w-4 h-2.5 border border-current rounded-sm p-[1px]" viewBox="0 0 16 8"><rect width="12" height="6" fill="currentColor"/></svg>
+          </div>
+        </div>
+
+        <!-- Archival Top App Bar -->
+        <div class="w-full px-4 py-2 flex items-center justify-between border-b border-vault-hairline shrink-0">
+          <div class="flex items-center gap-2.5 truncate">
+            <button class="w-8 h-8 rounded-lg bg-vault-surface border border-vault-hairline flex items-center justify-center text-vault-ink shadow-sm shrink-0 active:translate-y-0.5" aria-label="Back to section">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+            </button>
+            <div class="truncate">
+              <h2 class="text-[17px] font-extrabold tracking-tight text-vault-ink truncate">Blood test report</h2>
+              <p class="text-[10px] font-mono text-vault-muted leading-none">RECORD #ND-88419 · VERIFIED</p>
+            </div>
+          </div>
+          <!-- Right Icons: Scanner + Edit -->
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button class="w-8 h-8 rounded-lg bg-vault-surface border border-vault-hairline flex items-center justify-center text-vault-ink shadow-sm hover:border-vault-terracotta" title="Scan additional pages">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M12 8v8M8 12h8"/>
+              </svg>
+            </button>
+            <button class="w-8 h-8 rounded-lg bg-vault-surface border border-vault-hairline flex items-center justify-center text-vault-ink shadow-sm hover:border-vault-terracotta" title="Edit Folio metadata">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Body Content -->
+        <div class="flex-1 overflow-y-auto no-scrollbar px-3 pt-2.5 pb-24 space-y-3">
+
+          <!-- Hero Folio Stage: Deeper paper (#EAE7DF) container -->
+          <div class="bg-vault-paper-well border border-[#DCD7CA] rounded-2xl p-3 shadow-inner">
+
+            <!-- Mat & Tilted Document Stage -->
+            <div class="w-full h-48 bg-[#DFD9CD] rounded-xl border border-[#D0CABA] relative overflow-hidden flex items-center justify-center p-3">
+              <!-- Radial Grid Dots -->
+              <div class="absolute inset-0 opacity-15 bg-[radial-gradient(#16171A_1px,transparent_1px)] [background-size:6px_6px]"></div>
+
+              <!-- Main Page 01 Crisp Document with 1° archival tilt -->
+              <div class="w-[126px] h-[166px] bg-vault-surface rounded-md shadow-paper-stage border border-[#D5D0C4] p-2.5 archival-tilt-1 relative flex flex-col justify-between select-none">
+                <!-- Embossed Terracotta Corner Stamp -->
+                <div class="absolute -top-2 -right-2 w-8 h-8 rounded-full stamp-emboss flex flex-col items-center justify-center text-[7px] font-mono font-extrabold tracking-tighter leading-none shadow-md z-10 bg-[#FAF9F5]">
+                  <span>SEALED</span>
+                  <span class="text-[5px] text-vault-muted font-normal">LOSSLESS</span>
+                </div>
+
+                <!-- Document Content Simulation -->
+                <div>
+                  <div class="flex items-center justify-between border-b border-[#E8E4DA] pb-1.5 mb-1.5">
+                    <div class="flex items-center gap-1">
+                      <div class="w-3 h-3 bg-vault-ink rounded-[2px] flex items-center justify-center text-[6px] text-white font-extrabold">N</div>
+                      <span class="text-[6px] font-mono font-bold tracking-tight text-vault-ink">NORTHLINE LAB</span>
+                    </div>
+                    <span class="text-[6px] font-mono text-vault-muted">P.01</span>
+                  </div>
+
+                  <div class="space-y-1 mb-2">
+                    <div class="text-[7px] font-extrabold text-vault-ink">HAEMATOLOGY PROFILE</div>
+                    <div class="w-full h-0.5 bg-[#EAE7DF]"></div>
+                  </div>
+
+                  <!-- Tabular Blood Markers -->
+                  <div class="space-y-0.5 text-[5.5px] font-mono text-vault-muted">
+                    <div class="flex justify-between border-b border-[#F4F2ED] py-0.5">
+                      <span>Haemoglobin (Hb)</span>
+                      <span class="font-bold text-vault-ink">15.2 g/dL</span>
+                    </div>
+                    <div class="flex justify-between border-b border-[#F4F2ED] py-0.5">
+                      <span>RBC Count</span>
+                      <span class="font-bold text-vault-ink">4.92 m/µL</span>
+                    </div>
+                    <div class="flex justify-between border-b border-[#F4F2ED] py-0.5">
+                      <span>Total WBC</span>
+                      <span class="font-bold text-vault-ink">7,100 /µL</span>
+                    </div>
+                    <div class="flex justify-between border-b border-[#F4F2ED] py-0.5">
+                      <span>Platelet Count</span>
+                      <span class="font-bold text-vault-ink">2.82 L/µL</span>
+                    </div>
+                    <div class="flex justify-between py-0.5">
+                      <span>ESR (Westergren)</span>
+                      <span class="font-bold text-vault-ink">08 mm/hr</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Doc Bottom Authority Line -->
+                <div class="pt-1 border-t border-[#E8E4DA] flex items-center justify-between text-[5px] font-mono text-vault-muted">
+                  <span>DR. S. RAO (MD PATH)</span>
+                  <span class="text-emerald-700 font-bold">NORMAL</span>
+                </div>
+              </div>
+
+              <!-- Page 01 indicator tag -->
+              <div class="absolute bottom-2 left-3 font-mono text-[9px] font-bold text-vault-muted bg-vault-paper/80 px-2 py-0.5 rounded border border-[#D5D0C4]">
+                STAGE: PAGE 01 / 04
+              </div>
+            </div>
+
+            <!-- Page Filmstrip Thumbnails Row (Numbered 01, 02, 03, 04) -->
+            <div class="mt-3">
+              <div class="flex items-center justify-between px-0.5 mb-1.5">
+                <span class="text-[10px] font-mono font-bold text-vault-muted uppercase tracking-wider">PAGES ARCHIVE</span>
+                <span class="text-[10px] font-mono text-vault-terracotta font-semibold">4 OF 4 LOADED</span>
+              </div>
+              <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
+                <!-- Page 01 (Bordered in Terracotta — Active) -->
+                <div class="w-16 h-20 bg-vault-surface rounded-lg border-2 border-vault-terracotta p-1 shadow-sm flex flex-col justify-between cursor-pointer shrink-0 relative bg-gradient-to-b from-white to-[#FDFBF7]">
+                  <div class="w-full flex items-center justify-between">
+                    <span class="font-mono text-[9px] font-bold text-vault-terracotta">01</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-vault-terracotta"></span>
+                  </div>
+                  <div class="space-y-0.5">
+                    <div class="w-full h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-3/4 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-4/5 h-1 bg-[#E2DED5] rounded-full"></div>
+                  </div>
+                  <span class="text-[7px] font-mono text-center text-vault-terracotta font-semibold">CBC Core</span>
+                </div>
+
+                <!-- Page 02 -->
+                <div class="w-16 h-20 bg-vault-surface rounded-lg border border-vault-hairline p-1 shadow-sm flex flex-col justify-between cursor-pointer shrink-0 hover:border-vault-terracotta/60">
+                  <div class="w-full flex items-center justify-between">
+                    <span class="font-mono text-[9px] font-semibold text-vault-muted">02</span>
+                  </div>
+                  <div class="space-y-0.5">
+                    <div class="w-full h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-1/2 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-2/3 h-1 bg-[#E2DED5] rounded-full"></div>
+                  </div>
+                  <span class="text-[7px] font-mono text-center text-vault-muted">Diff. Count</span>
+                </div>
+
+                <!-- Page 03 -->
+                <div class="w-16 h-20 bg-vault-surface rounded-lg border border-vault-hairline p-1 shadow-sm flex flex-col justify-between cursor-pointer shrink-0 hover:border-vault-terracotta/60">
+                  <div class="w-full flex items-center justify-between">
+                    <span class="font-mono text-[9px] font-semibold text-vault-muted">03</span>
+                  </div>
+                  <div class="space-y-0.5">
+                    <div class="w-full h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-4/5 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-1/2 h-1 bg-[#E2DED5] rounded-full"></div>
+                  </div>
+                  <span class="text-[7px] font-mono text-center text-vault-muted">Smear Study</span>
+                </div>
+
+                <!-- Page 04 -->
+                <div class="w-16 h-20 bg-vault-surface rounded-lg border border-vault-hairline p-1 shadow-sm flex flex-col justify-between cursor-pointer shrink-0 hover:border-vault-terracotta/60">
+                  <div class="w-full flex items-center justify-between">
+                    <span class="font-mono text-[9px] font-semibold text-vault-muted">04</span>
+                  </div>
+                  <div class="space-y-0.5">
+                    <div class="w-3/4 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-2/3 h-1 bg-[#E2DED5] rounded-full"></div>
+                    <div class="w-1/2 h-1 bg-[#E2DED5] rounded-full"></div>
+                  </div>
+                  <span class="text-[7px] font-mono text-center text-vault-muted">Signature</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Structured Metadata Table Panel (#FFFFFF, 16px radius, 1px hairline) -->
+          <div class="bg-vault-surface border border-vault-hairline rounded-2xl p-3.5 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between pb-2 border-b border-vault-hairline">
+              <span class="font-mono text-[10px] font-bold uppercase tracking-wider text-vault-muted">FOLIO REGISTRATION RECORD</span>
+              <span class="font-mono text-[10px] text-emerald-800 bg-[#E8F3EE] px-1.5 py-0.2 rounded border border-emerald-200">
+                AES-256 SEALED
+              </span>
+            </div>
+
+            <!-- Metadata Rows -->
+            <div class="divide-y divide-[#F2EFE8] text-xs">
+              <!-- Issuer -->
+              <div class="py-1.5 flex items-center justify-between">
+                <span class="text-vault-muted font-medium">Issuer</span>
+                <span class="font-bold text-vault-ink">Northline Diagnostics</span>
+              </div>
+              <!-- Category Chip -->
+              <div class="py-1.5 flex items-center justify-between">
+                <span class="text-vault-muted font-medium">Category</span>
+                <span class="font-mono text-[10px] font-bold text-vault-terracotta bg-vault-terracotta-tint px-2 py-0.5 rounded border border-vault-terracotta/30">
+                  Lab
+                </span>
+              </div>
+              <!-- Date -->
+              <div class="py-1.5 flex items-center justify-between">
+                <span class="text-vault-muted font-medium">Date</span>
+                <span class="font-mono text-vault-ink font-semibold">18 Oct 2026</span>
+              </div>
+              <!-- Format -->
+              <div class="py-1.5 flex items-center justify-between">
+                <span class="text-vault-muted font-medium">Format</span>
+                <span class="font-mono font-bold text-vault-ink">PDF · 4 Pages</span>
+              </div>
+              <!-- File Size & Quality -->
+              <div class="py-1.5 flex items-center justify-between">
+                <span class="text-vault-muted font-medium">File Size</span>
+                <span class="font-mono text-vault-ink text-[11px]">3.2 MB · <span class="text-emerald-700 font-bold">Original (Lossless)</span></span>
+              </div>
+            </div>
+
+            <!-- Expiry / Follow-up Row -->
+            <div class="mt-1 p-2.5 rounded-xl bg-vault-terracotta-tint border border-vault-terracotta/30 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-6 h-6 rounded-full bg-vault-terracotta text-white flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </div>
+                <div>
+                  <div class="text-[11px] font-bold text-vault-ink">Follow-up due 18 Apr 2027</div>
+                  <div class="text-[9px] font-mono text-vault-terracotta font-semibold">Annual routine review recommended</div>
+                </div>
+              </div>
+              <span class="font-mono text-[9px] font-bold text-vault-terracotta border border-vault-terracotta px-1.5 py-0.5 rounded bg-white">
+                Reminder ON
+              </span>
+            </div>
+
+          </div>
+
+          <!-- Document Encryption Proof Hash -->
+          <div class="px-2 py-1.5 bg-vault-paper-well rounded-lg border border-[#D8D3C4] flex items-center justify-between text-[9px] font-mono text-vault-muted">
+            <span class="truncate">HASH: 9E4F-A182-3CD8-B274</span>
+            <span class="font-semibold text-vault-ink shrink-0">0 BYTES CLOUD SYNC</span>
+          </div>
+
+        </div>
+
+        <!-- Sticky Bottom Action Plates -->
+        <div class="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-vault-paper via-vault-paper to-transparent pt-4 space-y-2">
+          <!-- Full-width extruded primary ink plate: "Open lossless viewer" -->
+          <button class="w-full h-11 px-4 rounded-xl bg-vault-ink text-vault-paper font-sans text-xs font-bold flex items-center justify-center gap-2 shadow-extrude-ink active:translate-y-0.5 active:shadow-none transition-all">
+            <svg class="w-4 h-4 text-vault-terracotta" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+            <span>Open lossless viewer</span>
+          </button>
+
+          <!-- Two side-by-side white plates: "Add pages" and "Share encrypted" -->
+          <div class="grid grid-cols-2 gap-2">
+            <button class="h-10 px-3 rounded-xl bg-vault-surface border border-vault-hairline text-vault-ink font-sans text-xs font-semibold flex items-center justify-center gap-1.5 shadow-extrude-white active:translate-y-0.5 active:shadow-none transition-all">
+              <svg class="w-3.5 h-3.5 text-vault-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Add pages</span>
+            </button>
+            <button class="h-10 px-3 rounded-xl bg-vault-surface border border-vault-hairline text-vault-ink font-sans text-xs font-semibold flex items-center justify-center gap-1.5 shadow-extrude-white active:translate-y-0.5 active:shadow-none transition-all">
+              <svg class="w-3.5 h-3.5 text-vault-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span>Share encrypted</span>
+            </button>
+          </div>
+
+          <!-- Android Gesture Bar -->
+          <div class="w-32 h-1 bg-[#16171A]/20 rounded-full mx-auto mt-2"></div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Spec Confirmation Banner -->
+  <div class="max-w-[880px] mx-auto mt-8 p-3 rounded-xl bg-[#E2DED5] border border-[#D0CABA] flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-vault-muted">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+      <span class="font-bold text-vault-ink">BxB Tactile Archival Spec 1.4</span>
+      <span>· ISO Folio Micro-Grain · 3px Solid Extrusion Plates · 1° Specimen Rotations</span>
+    </div>
+    <div class="text-[11px] text-vault-terracotta font-semibold">
+      Strict Offline Airgap Keystore
+    </div>
+  </div>
+
+</body>
+</html>

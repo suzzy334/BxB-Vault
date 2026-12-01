@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+
+<html class="h-full" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100%;margin:0;padding:0;background-color:#faf9fd;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-variant": "#e3e2e6", "on-primary-fixed": "#311300", "on-secondary-fixed": "#002112", "secondary": "#35684d", "outline": "#867368", "error": "#ba1a1a", "outline-variant": "#d9c2b5", "tertiary-fixed-dim": "#6ed5e3", "tertiary-container": "#00818d", "inverse-primary": "#ffb689", "inverse-surface": "#2f3033", "on-secondary": "#ffffff", "on-surface": "#1a1b1f", "on-background": "#1a1b1f", "primary-container": "#ac612c", "primary-fixed-dim": "#ffb689", "surface-container-highest": "#e3e2e6", "secondary-fixed": "#b8efcc", "surface-container": "#efedf1", "on-tertiary-container": "#f6feff", "surface-container-low": "#f4f3f7", "surface-tint": "#914c18", "tertiary": "#006670", "background": "#faf9fd", "surface": "#faf9fd", "tertiary-fixed": "#90f1ff", "on-error-container": "#93000a", "on-primary-fixed-variant": "#733500", "surface-dim": "#dbd9dd", "on-surface-variant": "#54433a", "primary": "#8e4a16", "secondary-fixed-dim": "#9cd3b1", "on-secondary-container": "#3a6d51", "inverse-on-surface": "#f2f0f4", "surface-container-lowest": "#ffffff", "on-tertiary": "#ffffff", "on-secondary-fixed-variant": "#1c5036", "on-error": "#ffffff", "on-primary": "#ffffff", "surface-container-high": "#e9e7ec", "on-tertiary-fixed": "#001f23", "error-container": "#ffdad6", "secondary-container": "#b5ecc9", "on-tertiary-fixed-variant": "#004f57", "primary-fixed": "#ffdbc7", "surface-bright": "#faf9fd", "on-primary-container": "#fffbff" }, "borderRadius": { "DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem" }, "spacing": { "margin": "1rem", "space-md": "0.75rem", "space-lg": "1rem", "gutter": "0.75rem", "space-xs": "0.25rem", "space-sm": "0.5rem", "space-xl": "1.5rem" }, "fontFamily": { "body-lg": ["JetBrains Mono"], "headline-sm": ["Plus Jakarta Sans"], "label-caps": ["JetBrains Mono"], "headline-lg": ["Plus Jakarta Sans"], "label-code": ["JetBrains Mono"], "body-md": ["JetBrains Mono"], "body-sm": ["JetBrains Mono"], "headline-md": ["Plus Jakarta Sans"], "display-lg": ["Plus Jakarta Sans"] }, "fontSize": { "body-lg": ["14px", {"lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "400"}], "headline-sm": ["15px", {"lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "600"}], "label-caps": ["10px", {"lineHeight": "12px", "letterSpacing": "0.08em", "fontWeight": "700"}], "headline-lg": ["24px", {"lineHeight": "30px", "letterSpacing": "-0.015em", "fontWeight": "700"}], "label-code": ["12px", {"lineHeight": "16px", "letterSpacing": "0.04em", "fontWeight": "500"}], "body-md": ["13px", {"lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400"}], "body-sm": ["11px", {"lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "400"}], "headline-md": ["18px", {"lineHeight": "24px", "letterSpacing": "-0.01em", "fontWeight": "600"}], "display-lg": ["32px", {"lineHeight": "38px", "letterSpacing": "-0.02em", "fontWeight": "700"}] } } } };</script></head><body class="min-h-full bg-surface text-on-surface antialiased flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="h-14 px-margin flex items-center justify-between"><div class="flex items-center gap-space-sm"><button aria-label="Return" class="min-w-[44px] min-h-[44px] flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" onclick="history.back()"><span class="material-symbols-outlined text-[20px]">arrow_back</span></button><h1 class="font-headline-sm text-headline-sm text-on-surface uppercase">Record Detail</h1></div><div class="flex items-center gap-space-sm"><div class="inline-flex items-center gap-space-xs px-space-sm py-0.5 rounded-DEFAULT bg-surface-container-high text-on-surface-variant"><span class="font-label-caps text-label-caps">SEC-L4</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="flex-1 flex flex-col relative w-full pt-14 pb-safe bg-surface px-margin"><div class="flex flex-col w-full pb-6 text-on-surface">
+<!-- Status & Vault Spec Bar (Immediately below fixed shell header) -->
+<div class="flex items-center justify-between py-space-sm mb-space-md">
+<div class="flex items-center gap-space-xs">
+<span class="font-label-code text-label-code text-on-surface-variant font-medium">RECORDS // FOLIO</span>
+<span class="px-space-xs py-0.5 rounded-DEFAULT bg-surface-container-high text-on-surface font-label-caps text-label-caps">COUNT: 0</span>
+</div>
+<div class="inline-flex items-center gap-space-xs px-space-sm py-1 rounded-DEFAULT bg-secondary-container/40 text-on-secondary-container">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span class="font-label-caps text-label-caps uppercase tracking-wider text-secondary">Local Only</span>
+</div>
+</div>
+<!-- Center Stage Archival Blueprint Vault Vector -->
+<div class="flex flex-col items-center justify-center pt-space-md pb-space-lg">
+<!-- Tactile Recessed Drawing Well -->
+<div class="relative w-56 h-56 flex items-center justify-center p-space-md bg-surface-container-lowest rounded-xl shadow-sm mb-space-lg group cursor-pointer transition-transform duration-150 active:scale-95" id="vaultDoorTrigger" title="Tap to test dial engagement">
+<!-- Blueprint Grid Guidelines Behind Vault Door -->
+<svg class="absolute inset-2 w-[calc(100%-16px)] h-[calc(100%-16px)] opacity-35 pointer-events-none" fill="none" stroke="currentColor" viewbox="0 0 208 208">
+<line class="text-outline-variant" stroke-dasharray="2 4" stroke-width="0.75" x1="104" x2="104" y1="0" y2="208"></line>
+<line class="text-outline-variant" stroke-dasharray="2 4" stroke-width="0.75" x1="0" x2="208" y1="104" y2="104"></line>
+<circle class="text-outline-variant" cx="104" cy="104" r="88" stroke-dasharray="3 3" stroke-width="0.5"></circle>
+<circle class="text-outline-variant" cx="104" cy="104" r="54" stroke-dasharray="2 3" stroke-width="0.5"></circle>
+</svg>
+<!-- Precision Vault Door Architectural Engraving -->
+<svg class="w-48 h-48 relative z-10 transition-transform duration-500 ease-out" fill="none" id="vaultGraphic" viewbox="0 0 192 192">
+<!-- Outer Massive Steel Chassis Ring -->
+<circle cx="96" cy="96" r="84" stroke="#1a1b1f" stroke-width="2"></circle>
+<circle cx="96" cy="96" r="76" stroke="#1a1b1f" stroke-dasharray="3 3" stroke-width="1.2"></circle>
+<!-- Precision Vernier Scale / Calibrated Ticks -->
+<g stroke="#1a1b1f" stroke-width="1.5">
+<line x1="96" x2="96" y1="12" y2="20"></line>
+<line x1="96" x2="96" y1="172" y2="180"></line>
+<line x1="12" x2="20" y1="96" y2="96"></line>
+<line x1="172" x2="180" y1="96" y2="96"></line>
+<!-- 45-degree angle ticks -->
+<line x1="36.6" x2="42.2" y1="36.6" y2="42.2"></line>
+<line x1="155.4" x2="149.8" y1="36.6" y2="42.2"></line>
+<line x1="36.6" x2="42.2" y1="155.4" y2="149.8"></line>
+<line x1="155.4" x2="149.8" y1="155.4" y2="149.8"></line>
+</g>
+<!-- Mechanical Heavy-duty Cross-Locking Bolts -->
+<rect fill="#e9e7ec" height="22" rx="1.5" stroke="#1a1b1f" stroke-width="1.5" width="10" x="91" y="24"></rect>
+<rect fill="#e9e7ec" height="22" rx="1.5" stroke="#1a1b1f" stroke-width="1.5" width="10" x="91" y="146"></rect>
+<rect fill="#e9e7ec" height="10" rx="1.5" stroke="#1a1b1f" stroke-width="1.5" width="22" x="24" y="91"></rect>
+<rect fill="#e9e7ec" height="10" rx="1.5" stroke="#1a1b1f" stroke-width="1.5" width="22" x="146" y="91"></rect>
+<!-- Heavy Industrial Hinge Blocks Left -->
+<rect fill="#1a1b1f" height="26" rx="2" width="8" x="14" y="44"></rect>
+<rect fill="#1a1b1f" height="26" rx="2" width="8" x="14" y="122"></rect>
+<!-- Intermediate Concentric Turret Plate -->
+<circle cx="96" cy="96" fill="#faf9fd" r="54" stroke="#1a1b1f" stroke-width="1.75"></circle>
+<!-- 3-Spoke Milled Brass Wheel Spindle -->
+<g class="origin-center transition-transform duration-700 ease-in-out" id="vaultSpoke">
+<line stroke="#1a1b1f" stroke-linecap="round" stroke-width="3" x1="96" x2="96" y1="96" y2="52"></line>
+<line stroke="#1a1b1f" stroke-linecap="round" stroke-width="3" x1="96" x2="58" y1="96" y2="118"></line>
+<line stroke="#1a1b1f" stroke-linecap="round" stroke-width="3" x1="96" x2="134" y1="96" y2="118"></line>
+<!-- Spoke Cap Grips -->
+<circle cx="96" cy="52" fill="#8e4a16" r="3.5"></circle>
+<circle cx="58" cy="118" fill="#8e4a16" r="3.5"></circle>
+<circle cx="134" cy="118" fill="#8e4a16" r="3.5"></circle>
+<!-- Center Machined Hub -->
+<circle cx="96" cy="96" fill="#e3e2e6" r="22" stroke="#1a1b1f" stroke-width="1.75"></circle>
+<circle cx="96" cy="96" fill="#faf9fd" r="14" stroke="#1a1b1f" stroke-width="1.5"></circle>
+<!-- Subtle Terracotta Central Keyhole Dot -->
+<circle class="animate-pulse" cx="96" cy="96" fill="#8e4a16" r="4.5"></circle>
+</g>
+<!-- Stamped Identification Code on Plate -->
+<text fill="#54433a" font-family="JetBrains Mono" font-size="6.5" font-weight="700" letter-spacing="1.2" text-anchor="middle" x="96" y="80">ISO//7816</text>
+</svg>
+<!-- Archival Cold Stamp Corner Accents -->
+<span class="absolute top-2 left-2 text-[10px] text-outline-variant select-none font-label-caps">SEC-00</span>
+<span class="absolute top-2 right-2 text-[10px] text-outline-variant select-none font-label-caps">TOL-0.01</span>
+<span class="absolute bottom-2 left-2 text-[10px] text-outline-variant select-none font-label-caps">RAW-DEV</span>
+<span class="absolute bottom-2 right-2 text-[10px] text-outline-variant select-none font-label-caps">LOCAL</span>
+</div>
+<!-- Editorial Copy Block -->
+<h2 class="font-headline-lg text-headline-lg text-on-surface text-center mb-space-xs">
+      Nothing sealed yet.
+    </h2>
+<p class="font-body-lg text-body-lg text-on-surface-variant text-center max-w-[280px] mb-space-lg">
+      Items added here stay encrypted strictly on this physical device.
+    </p>
+<!-- Technical Hardware Security Spec Card -->
+<div class="w-full max-w-[320px] bg-surface-container-lowest rounded-xl p-space-md shadow-sm">
+<div class="flex items-center gap-space-xs text-primary mb-1">
+<span class="material-symbols-outlined text-[16px]">lock_clock</span>
+<span class="font-label-caps text-label-caps text-primary tracking-wide">SYSTEM DIAGNOSTIC</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-label-code leading-relaxed">
+        PARTITION // 0x5C · ZERO ALLOCATED<br/>
+        CIPHER: AES-256-GCM · HSM KEY READY
+      </p>
+<div class="mt-space-sm pt-space-xs flex items-center justify-between text-on-surface-variant/80">
+<span class="font-label-caps text-label-caps">KEYSTORE ENCLAVE</span>
+<span class="font-label-caps text-label-caps text-secondary font-bold">● ARMED</span>
+</div>
+</div>
+</div>
+<!-- Primary Interactive Action Station -->
+<div class="mt-space-lg flex flex-col gap-space-md items-center">
+<!-- Tactile Extruded Plate Button with 3.5px Drop Mechanism -->
+<button class="w-full h-[52px] bg-on-surface text-surface-container-lowest rounded-xl flex items-center justify-center gap-space-sm font-headline-sm text-headline-sm shadow-[0_4px_0_0_#000000] active:translate-y-[3px] active:shadow-[0_1px_0_0_#000000] transition-all duration-75 select-none focus:outline-none" id="primaryActionBtn">
+<span class="material-symbols-outlined text-[20px] text-surface-bright">note_add</span>
+<span>+ Seal your first item</span>
+</button>
+<!-- Secondary Discrete Vault Scan Option -->
+<button class="w-full h-11 bg-surface-container-low text-on-surface rounded-xl flex items-center justify-center gap-space-xs font-label-code text-label-code shadow-sm active:bg-surface-container transition-colors">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">qr_code_scanner</span>
+<span>IMPORT SECURE ARCHIVE BUNDLE (.BXBA)</span>
+</button>
+<!-- Permanent Hardware Assurance Footnote -->
+<div class="flex items-center justify-center gap-space-xs pt-space-xs">
+<span class="material-symbols-outlined text-[14px] text-secondary">verified_user</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Offline hardware keystore · Zero cloud sync</span>
+</div>
+<!-- Android Modern Pill Home Indicator -->
+<div class="w-32 h-1 bg-on-surface/20 rounded-full mt-space-md"></div>
+</div>
+</div>
+<script>
+  // Micro-interaction delight: Interactive vault combination spin on tap/click
+  (function() {
+    const trigger = document.getElementById('vaultDoorTrigger');
+    const spoke = document.getElementById('vaultSpoke');
+    const primaryBtn = document.getElementById('primaryActionBtn');
+    let currentAngle = 0;
+
+    if (trigger && spoke) {
+      trigger.addEventListener('click', function() {
+        currentAngle += 120;
+        spoke.style.transform = 'rotate(' + currentAngle + 'deg)';
+      });
+    }
+
+    if (primaryBtn && spoke) {
+      primaryBtn.addEventListener('mouseenter', function() {
+        currentAngle += 45;
+        spoke.style.transform = 'rotate(' + currentAngle + 'deg)';
+      });
+    }
+  })();
+</script></main></body></html>

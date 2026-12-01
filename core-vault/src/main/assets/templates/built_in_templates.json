@@ -1,0 +1,520 @@
+[
+  {
+    "id": "credit_card",
+    "version": 1,
+    "name": "Credit Card",
+    "iconKey": "cards",
+    "category": "CARDS",
+    "supportsNfc": true,
+    "supportsBinLookup": true,
+    "fields": [
+      {"key": "number", "label": "Card Number", "type": "NUMBER", "tier": "TIER_1_PRIVATE", "required": true, "mask": true, "validator": "luhn", "hint": "15 or 16 digits"},
+      {"key": "expiry", "label": "Expiry (MM/YY)", "type": "DATE", "tier": "TIER_0_SEARCHABLE", "required": true, "validator": "expiry", "hint": "MM/YY"},
+      {"key": "cvv", "label": "CVV / Security Code", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true, "hint": "3 or 4 digits"},
+      {"key": "holder", "label": "Cardholder Name", "type": "TEXT", "tier": "TIER_1_PRIVATE", "hint": "Name printed on card"},
+      {"key": "pin", "label": "ATM / Card PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true, "hint": "Optional 4-6 digits"},
+      {"key": "helpline", "label": "Lost Card Helpline", "type": "PHONE", "tier": "TIER_0_SEARCHABLE", "hint": "Issuer toll-free number"}
+    ],
+    "faceLayout": {"primaryKeys": ["number"], "secondaryKeys": ["holder", "expiry"], "backKeys": ["cvv", "pin"]}
+  },
+  {
+    "id": "debit_card",
+    "version": 1,
+    "name": "Debit Card",
+    "iconKey": "cards",
+    "category": "CARDS",
+    "supportsNfc": true,
+    "supportsBinLookup": true,
+    "fields": [
+      {"key": "number", "label": "Card Number", "type": "NUMBER", "tier": "TIER_1_PRIVATE", "required": true, "mask": true, "validator": "luhn"},
+      {"key": "expiry", "label": "Expiry (MM/YY)", "type": "DATE", "tier": "TIER_0_SEARCHABLE", "required": true, "validator": "expiry"},
+      {"key": "cvv", "label": "CVV", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true},
+      {"key": "holder", "label": "Cardholder Name", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "pin", "label": "ATM PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true},
+      {"key": "helpline", "label": "Lost Card Helpline", "type": "PHONE", "tier": "TIER_0_SEARCHABLE"}
+    ],
+    "faceLayout": {"primaryKeys": ["number"], "secondaryKeys": ["holder", "expiry"], "backKeys": ["cvv", "pin"]}
+  },
+  {
+    "id": "prepaid_forex_card",
+    "version": 1,
+    "name": "Prepaid / Forex Card",
+    "iconKey": "cards",
+    "category": "CARDS",
+    "supportsNfc": true,
+    "supportsBinLookup": true,
+    "fields": [
+      {"key": "number", "label": "Card Number", "type": "NUMBER", "tier": "TIER_1_PRIVATE", "required": true, "mask": true, "validator": "luhn"},
+      {"key": "expiry", "label": "Expiry (MM/YY)", "type": "DATE", "tier": "TIER_0_SEARCHABLE", "validator": "expiry"},
+      {"key": "cvv", "label": "CVV", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true},
+      {"key": "currency", "label": "Currency", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "hint": "USD / EUR / Multi"},
+      {"key": "pin", "label": "Card PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ],
+    "faceLayout": {"primaryKeys": ["number"], "secondaryKeys": ["currency", "expiry"], "backKeys": ["cvv", "pin"]}
+  },
+  {
+    "id": "gift_card",
+    "version": 1,
+    "name": "Gift Card / Voucher",
+    "iconKey": "cards",
+    "category": "CARDS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "number", "label": "Card / Voucher Code", "type": "BARCODE", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "pin", "label": "Claim PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true},
+      {"key": "expiry", "label": "Valid Until", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "notes", "label": "Notes", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ],
+    "faceLayout": {"primaryKeys": ["number"], "secondaryKeys": ["expiry"], "backKeys": ["pin"]}
+  },
+  {
+    "id": "bitcoin_crypto_wallet",
+    "version": 1,
+    "name": "Bitcoin & Crypto Wallet",
+    "iconKey": "passkey",
+    "category": "CRYPTO",
+    "supportsBarcode": true,
+    "recommendPerItemAuth": true,
+    "fields": [
+      {"key": "network", "label": "Network / Asset", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "hint": "Bitcoin / Hardware Cold / EVM"},
+      {"key": "seed_phrase", "label": "Recovery Seed Phrase", "type": "SEED_PHRASE", "tier": "TIER_2_CRITICAL", "required": true, "mask": true, "validator": "bip39", "hint": "12 or 24 words separated by spaces"},
+      {"key": "passphrase", "label": "Optional 25th Passphrase", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true},
+      {"key": "derivation_path", "label": "Derivation Path", "type": "TEXT", "tier": "TIER_1_PRIVATE", "hint": "m/84'/0'/0'"},
+      {"key": "public_address", "label": "Public Receive Address / xpub", "type": "BARCODE", "tier": "TIER_1_PRIVATE"},
+      {"key": "pin", "label": "Device PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ],
+    "faceLayout": {"primaryKeys": ["public_address"], "secondaryKeys": ["network", "derivation_path"], "backKeys": ["seed_phrase", "passphrase", "pin"]}
+  },
+  {
+    "id": "bank_account",
+    "version": 1,
+    "name": "Bank Account",
+    "iconKey": "vault",
+    "category": "BANKING",
+    "fields": [
+      {"key": "account_number", "label": "Account Number", "type": "NUMBER", "tier": "TIER_1_PRIVATE", "required": true, "mask": true},
+      {"key": "ifsc", "label": "IFSC / SWIFT / Routing", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "validator": "ifsc"},
+      {"key": "holder", "label": "Account Holder", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "branch", "label": "Branch", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "customer_id", "label": "Customer ID / CIF", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true},
+      {"key": "pin", "label": "mPIN / TPIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ]
+  },
+  {
+    "id": "upi_id",
+    "version": 1,
+    "name": "UPI Handle",
+    "iconKey": "passkey",
+    "category": "BANKING",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "upi_handle", "label": "UPI ID", "type": "BARCODE", "tier": "TIER_1_PRIVATE", "required": true, "validator": "upi", "hint": "handle@bank"},
+      {"key": "linked_bank", "label": "Linked Bank", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "upi_pin_note", "label": "Security Note", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ]
+  },
+  {
+    "id": "aadhaar_card",
+    "version": 1,
+    "name": "Aadhaar Card",
+    "iconKey": "biometric",
+    "category": "IDS",
+    "recommendPerItemAuth": true,
+    "fields": [
+      {"key": "aadhaar_number", "label": "12-Digit Aadhaar Number", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true, "validator": "aadhaar", "hint": "Masked by default; biometric to reveal"},
+      {"key": "holder", "label": "Full Name", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "dob", "label": "Date / Year of Birth", "type": "DATE", "tier": "TIER_1_PRIVATE"},
+      {"key": "vid", "label": "Virtual ID (VID)", "type": "NUMBER", "tier": "TIER_1_PRIVATE"},
+      {"key": "address", "label": "Address", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "pan_card",
+    "version": 1,
+    "name": "PAN Card",
+    "iconKey": "folio",
+    "category": "IDS",
+    "fields": [
+      {"key": "pan_number", "label": "PAN Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true, "mask": true, "validator": "pan", "hint": "ABCDE1234F"},
+      {"key": "holder", "label": "Name", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "father_name", "label": "Father's Name", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "dob", "label": "Date of Birth", "type": "DATE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "voter_id",
+    "version": 1,
+    "name": "Voter ID (EPIC)",
+    "iconKey": "folio",
+    "category": "IDS",
+    "fields": [
+      {"key": "epic_number", "label": "EPIC Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true, "validator": "epic"},
+      {"key": "holder", "label": "Elector Name", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "constituency", "label": "Constituency", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "driving_licence",
+    "version": 1,
+    "name": "Driving Licence",
+    "iconKey": "folio",
+    "category": "IDS",
+    "fields": [
+      {"key": "dl_number", "label": "Licence Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true, "validator": "dl"},
+      {"key": "holder", "label": "Holder Name", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "valid_until", "label": "Valid Until", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "vehicle_classes", "label": "Classes (e.g. MCWG, LMV)", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "rto", "label": "Issuing Authority / RTO", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "passport",
+    "version": 1,
+    "name": "Passport",
+    "iconKey": "folio",
+    "category": "IDS",
+    "recommendPerItemAuth": true,
+    "fields": [
+      {"key": "passport_number", "label": "Passport Number", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true},
+      {"key": "holder", "label": "Surname & Given Name", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "nationality", "label": "Nationality", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "issue_date", "label": "Date of Issue", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "expiry_date", "label": "Date of Expiry", "type": "DATE", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "ration_card",
+    "version": 1,
+    "name": "Ration Card",
+    "iconKey": "folio",
+    "category": "IDS",
+    "fields": [
+      {"key": "card_number", "label": "Ration Card Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "head_of_family", "label": "Head of Family", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "category", "label": "Scheme / State", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "abha_health_id",
+    "version": 1,
+    "name": "ABHA / Health ID",
+    "iconKey": "biometric",
+    "category": "IDS",
+    "fields": [
+      {"key": "abha_number", "label": "Health ID / ABHA Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "abha_address", "label": "Health Address", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "blood_group", "label": "Blood Group", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "student_id",
+    "version": 1,
+    "name": "Student / Campus ID",
+    "iconKey": "folio",
+    "category": "IDS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "student_id", "label": "Roll / Student ID", "type": "BARCODE", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "holder", "label": "Student Name", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "institution", "label": "College / University", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "program", "label": "Program & Batch", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "valid_until", "label": "Valid Until", "type": "DATE", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "employee_id",
+    "version": 1,
+    "name": "Employee / Work ID",
+    "iconKey": "folio",
+    "category": "IDS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "employee_id", "label": "Employee Code", "type": "BARCODE", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "holder", "label": "Employee Name", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "department", "label": "Department / Role", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "access_pin", "label": "Door / Locker PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ]
+  },
+  {
+    "id": "access_card",
+    "version": 1,
+    "name": "Building / Library Access",
+    "iconKey": "detent",
+    "category": "IDS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "badge_code", "label": "Badge Serial / Barcode", "type": "BARCODE", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "facility", "label": "Facility / Library", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "pin", "label": "Access PIN", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ]
+  },
+  {
+    "id": "flight_ticket",
+    "version": 1,
+    "name": "Flight Boarding Pass / Ticket",
+    "iconKey": "shutter",
+    "category": "TICKETS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "pnr", "label": "PNR / Booking Ref", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "flight", "label": "Flight & Route", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "hint": "e.g. 6E 204 • HYD → BLR"},
+      {"key": "seat", "label": "Seat / Gate", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "travel_date", "label": "Departure Date & Time", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "barcode_payload", "label": "Boarding Pass QR / Aztec Payload", "type": "BARCODE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "train_ticket",
+    "version": 1,
+    "name": "Train Ticket / E-Ticket",
+    "iconKey": "shutter",
+    "category": "TICKETS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "pnr", "label": "PNR Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "train", "label": "Train No & Route", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "coach_seat", "label": "Coach & Berth", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "travel_date", "label": "Journey Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "barcode_payload", "label": "Ticket QR / Barcode", "type": "BARCODE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "bus_ticket",
+    "version": 1,
+    "name": "Bus Ticket",
+    "iconKey": "shutter",
+    "category": "TICKETS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "ticket_no", "label": "Ticket / PNR", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "route", "label": "Operator & Route", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "seat", "label": "Seat & Boarding Point", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "travel_date", "label": "Travel Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "barcode_payload", "label": "Ticket QR Payload", "type": "BARCODE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "metro_transit_card",
+    "version": 1,
+    "name": "Metro / Transit Pass",
+    "iconKey": "shutter",
+    "category": "TICKETS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "pass_id", "label": "Metro Card / Pass ID", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "city", "label": "Transit System", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "barcode_payload", "label": "Pass QR / Barcode Payload", "type": "BARCODE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "ferry_event_pass",
+    "version": 1,
+    "name": "Ferry / Event / Membership Pass",
+    "iconKey": "shutter",
+    "category": "TICKETS",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "pass_id", "label": "Pass / Booking Code", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "venue", "label": "Venue / Route / Club", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "seat_zone", "label": "Seat / Zone", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "valid_date", "label": "Event / Expiry Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "barcode_payload", "label": "Pass QR / Barcode Payload", "type": "BARCODE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "insurance_policy",
+    "version": 1,
+    "name": "Insurance Policy",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "fields": [
+      {"key": "policy_number", "label": "Policy Number", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "policy_type", "label": "Coverage Type", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "hint": "Health / Life / Travel"},
+      {"key": "renewal_date", "label": "Renewal / Expiry Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "helpline", "label": "Claims Helpline", "type": "PHONE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "notes", "label": "Nominee / Sum Insured Notes", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "vehicle_rc_insurance",
+    "version": 1,
+    "name": "Vehicle RC & Papers",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "fields": [
+      {"key": "reg_number", "label": "Registration Plate", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true},
+      {"key": "owner", "label": "Registered Owner", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "chassis_no", "label": "Chassis / VIN", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "engine_no", "label": "Engine Number", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "insurance_expiry", "label": "Insurance / PUC Expiry", "type": "DATE", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "certificate_record",
+    "version": 1,
+    "name": "Certificate / Official Record",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "fields": [
+      {"key": "cert_number", "label": "Certificate / Roll ID", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "authority", "label": "Issuing Board / Authority", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "issue_date", "label": "Issue Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "notes", "label": "Summary / Grades / Property Ref", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "secure_note",
+    "version": 1,
+    "name": "Secure Private Note",
+    "iconKey": "note",
+    "category": "NOTES_MEDIA",
+    "fields": [
+      {"key": "body", "label": "Encrypted Note Content", "type": "MULTILINE", "tier": "TIER_2_CRITICAL", "required": true, "mask": true}
+    ]
+  },
+  {
+    "id": "wifi_network",
+    "version": 1,
+    "name": "Wi-Fi Credentials",
+    "iconKey": "airgap",
+    "category": "NOTES_MEDIA",
+    "supportsBarcode": true,
+    "fields": [
+      {"key": "ssid", "label": "Network Name (SSID)", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true},
+      {"key": "password", "label": "Wi-Fi Password", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true}
+    ]
+  },
+  {
+    "id": "software_licence",
+    "version": 1,
+    "name": "Software Licence Key",
+    "iconKey": "passkey",
+    "category": "NOTES_MEDIA",
+    "fields": [
+      {"key": "product", "label": "Software / Service", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true},
+      {"key": "licence_key", "label": "Product / Serial Key", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true},
+      {"key": "email", "label": "Registered Email", "type": "TEXT", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "recovery_codes",
+    "version": 1,
+    "name": "2FA Recovery Codes",
+    "iconKey": "burn",
+    "category": "NOTES_MEDIA",
+    "recommendPerItemAuth": true,
+    "fields": [
+      {"key": "service", "label": "Service / Account", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true},
+      {"key": "codes", "label": "Backup Recovery Codes", "type": "SECRET", "tier": "TIER_2_CRITICAL", "required": true, "mask": true}
+    ]
+  },
+  {
+    "id": "encrypted_file_folder",
+    "version": 1,
+    "name": "Books, PDFs, Photos & Videos Vault",
+    "iconKey": "export",
+    "category": "NOTES_MEDIA",
+    "fields": [
+      {"key": "collection_kind", "label": "Content Type", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "hint": "PDF / Word / PPT / eBook / Archive"},
+      {"key": "notes", "label": "Private Description / Password Hint", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "media_vault_folder",
+    "version": 1,
+    "name": "Lossless Photo / 4K Video / Audio",
+    "iconKey": "shutter",
+    "category": "NOTES_MEDIA",
+    "defaultSubsection": "Photos",
+    "fields": [
+      {"key": "media_kind", "label": "Media Format", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "hint": "Photos / Videos / Audio"},
+      {"key": "notes", "label": "Caption / Location Note", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "medical_report",
+    "version": 1,
+    "name": "Medical / Lab Report Folio",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "defaultSubsection": "Lab",
+    "fields": [
+      {"key": "report_id", "label": "Report / Patient ID", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "lab_name", "label": "Lab / Hospital", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "report_date", "label": "Test Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "followup_date", "label": "Follow-Up Due Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "notes", "label": "Key Findings / Summary", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "legal_property_deed",
+    "version": 1,
+    "name": "Property / Legal Deed Folio",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "defaultSubsection": "Legal",
+    "fields": [
+      {"key": "deed_number", "label": "Registration / Deed No", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "authority", "label": "Sub-Registrar / Authority", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "issue_date", "label": "Registration Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "notes", "label": "Parcel / Property Notes", "type": "MULTILINE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "marksheet_transcript",
+    "version": 1,
+    "name": "Degree / Semester Marksheet",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "defaultSubsection": "Marksheets",
+    "fields": [
+      {"key": "roll_no", "label": "Roll / Registration No", "type": "TEXT", "tier": "TIER_1_PRIVATE"},
+      {"key": "institution", "label": "University / Board", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true},
+      {"key": "semester", "label": "Semester / Year & GPA", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "issue_date", "label": "Issue Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"}
+    ]
+  },
+  {
+    "id": "offer_letter",
+    "version": 1,
+    "name": "Offer Letter / Employment Contract",
+    "iconKey": "folio",
+    "category": "RECORDS",
+    "defaultSubsection": "Offer Letters",
+    "fields": [
+      {"key": "company", "label": "Company / Organization", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true},
+      {"key": "role", "label": "Role / Title", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "issue_date", "label": "Joining / Issue Date", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "compensation", "label": "Compensation / Grade", "type": "SECRET", "tier": "TIER_2_CRITICAL", "mask": true}
+    ]
+  },
+  {
+    "id": "cab_booking",
+    "version": 1,
+    "name": "Cab / Rental Booking",
+    "iconKey": "shutter",
+    "category": "TICKETS",
+    "supportsBarcode": true,
+    "defaultSubsection": "Cab",
+    "fields": [
+      {"key": "booking_id", "label": "Booking / Ride PIN", "type": "TEXT", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "route", "label": "Pickup -> Dropoff", "type": "TEXT", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "travel_date", "label": "Pickup Time", "type": "DATE", "tier": "TIER_0_SEARCHABLE"},
+      {"key": "barcode_payload", "label": "Pass QR Payload", "type": "BARCODE", "tier": "TIER_1_PRIVATE"}
+    ]
+  },
+  {
+    "id": "watch_only_wallet",
+    "version": 1,
+    "name": "Crypto Watch-Only Address",
+    "iconKey": "passkey",
+    "category": "CRYPTO",
+    "supportsBarcode": true,
+    "defaultSubsection": "Watch-Only",
+    "fields": [
+      {"key": "network", "label": "Network / Asset", "type": "TEXT", "tier": "TIER_0_SEARCHABLE", "required": true, "hint": "Bitcoin / ETH / SOL"},
+      {"key": "public_address", "label": "Public Address / xpub", "type": "BARCODE", "tier": "TIER_1_PRIVATE", "required": true},
+      {"key": "derivation_path", "label": "Derivation Path", "type": "TEXT", "tier": "TIER_1_PRIVATE", "hint": "m/84'/0'/0'"}
+    ]
+  }
+]

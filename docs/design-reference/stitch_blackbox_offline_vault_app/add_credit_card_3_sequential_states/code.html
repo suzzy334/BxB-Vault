@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BxB — Add Credit Card States</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --canvas-paper: #F4F2ED;
+      --deeper-paper: #EAE7DF;
+      --primary-surface: #FFFFFF;
+      --raised-surface: #FAF9F6;
+      --primary-ink: #16171A;
+      --secondary-ink: #5D6068;
+      --tertiary-ink: #8D9099;
+      --hairline: #E2DED5;
+      --strong-edge: #CCC6B9;
+      --terracotta: #B86B35;
+      --terracotta-soft: #F7EFE9;
+      --terracotta-dark: #8C4E22;
+      --sage: #3B6E52;
+      --sage-soft: #EBF2EE;
+      --graphite: #1F2227;
+      --bottle-green: #1F3A2E;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #ECE9E1;
+      color: #16171A;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-tabular {
+      font-family: 'JetBrains Mono', monospace;
+      font-feature-settings: "tnum" 1;
+    }
+
+    /* Tactile Extrusions */
+    .plate-primary {
+      background: #16171A;
+      color: #F4F2ED;
+      box-shadow: 0 3px 0 0 #000000;
+    }
+    .plate-secondary {
+      background: #FFFFFF;
+      border: 1px solid #E2DED5;
+      box-shadow: 0 3px 0 0 #CCC6B9;
+    }
+    .plate-chip {
+      background: #FFFFFF;
+      border: 1px solid #E2DED5;
+      box-shadow: 0 2px 0 0 #CCC6B9;
+    }
+    .plate-key {
+      background: #FFFFFF;
+      border: 1px solid #E2DED5;
+      box-shadow: 0 2.5px 0 0 #CCC6B9;
+    }
+
+    /* CRED-grade Physical Card realism */
+    .card-slab {
+      aspect-ratio: 1.586 / 1;
+      border-radius: 16px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 28px -6px rgba(22, 23, 26, 0.28), 0 2px 6px 0 rgba(22, 23, 26, 0.08);
+    }
+    .card-highlight {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+    .card-emboss {
+      font-family: 'JetBrains Mono', monospace;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.25), 0 -1px 1px rgba(0, 0, 0, 0.85);
+      letter-spacing: 0.12em;
+    }
+    .emv-chip {
+      background: linear-gradient(135deg, #ECC274 0%, #D4A346 50%, #FAF0CD 75%, #BD8C31 100%);
+      border: 0.5px solid rgba(0,0,0,0.3);
+      position: relative;
+      border-radius: 4px;
+    }
+    .emv-chip::after {
+      content: '';
+      position: absolute;
+      inset: 2px 3px;
+      border: 0.5px solid rgba(80, 50, 10, 0.45);
+      border-radius: 2px;
+    }
+    .emv-line-h {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 0.5px;
+      background: rgba(80, 50, 10, 0.5);
+    }
+    .emv-line-v {
+      position: absolute;
+      left: 45%;
+      top: 0;
+      bottom: 0;
+      width: 0.5px;
+      background: rgba(80, 50, 10, 0.5);
+    }
+
+    /* Screen Frame Scrollbar */
+    .mobile-screen-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .mobile-screen-scroll {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="p-6 md:p-10 flex flex-col items-center min-h-screen">
+
+  <!-- Header Banner / Context -->
+  <header class="w-full max-w-[1280px] mb-8 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#D8D2C5] pb-5">
+    <div>
+      <div class="flex items-center gap-3 mb-2">
+        <span class="px-2.5 py-1 bg-[#16171A] text-[#F4F2ED] text-[11px] font-mono-tabular font-bold tracking-wider rounded">BxB VAULT</span>
+        <span class="text-[12px] font-mono-tabular text-[#5D6068]">OFFLINE CREDIT CARD ONBOARDING ENGINE</span>
+        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono-tabular font-semibold bg-[#EBF2EE] text-[#3B6E52] border border-[#C5D9CE]">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#3B6E52]"></span>LOCAL ONLY (0 BYTES LEAK)
+        </span>
+      </div>
+      <h1 class="text-2xl md:text-3xl font-extrabold text-[#16171A] tracking-tight">Add Credit Card — 3 Sequential States</h1>
+      <p class="text-sm text-[#5D6068] mt-1">Live client-side BIN matching, physical card transformation, and full cryptographic sealing.</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="px-3 py-1.5 bg-[#FAF9F6] border border-[#E2DED5] rounded-lg text-xs font-mono-tabular text-[#5D6068]">
+        Theme: <strong class="text-[#16171A]">Archival Paper (Light)</strong>
+      </div>
+      <div class="px-3 py-1.5 bg-[#FAF9F6] border border-[#E2DED5] rounded-lg text-xs font-mono-tabular text-[#5D6068]">
+        Viewport: <strong class="text-[#16171A]">390 × 844 px</strong>
+      </div>
+    </div>
+  </header>
+
+  <!-- Side-by-Side Mobile Frame Board -->
+  <main class="w-full max-w-[1280px] flex flex-row flex-wrap xl:flex-nowrap justify-center gap-7 items-start">
+
+    <!-- ============================================================== -->
+    <!-- STATE 1: TYPING FIRST 6 DIGITS (READING BIN) -->
+    <!-- ============================================================== -->
+    <div class="flex flex-col items-center w-[390px] flex-shrink-0">
+      <div class="w-full mb-3 flex items-center justify-between px-2">
+        <span class="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#B86B35] bg-[#F7EFE9] px-2.5 py-1 rounded border border-[#E8D4C5]">State 01</span>
+        <span class="text-xs font-mono-tabular font-semibold text-[#16171A]">First 6 Digits · Reading BIN</span>
+      </div>
+
+      <!-- Device Container (390 x 844) -->
+      <div class="w-[390px] h-[844px] bg-[#F4F2ED] rounded-[40px] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border-[6px] border-[#16171A] flex flex-col relative overflow-hidden">
+        
+        <!-- Status Bar -->
+        <div class="pt-3 px-6 pb-2 flex justify-between items-center text-xs font-mono-tabular text-[#16171A] select-none flex-shrink-0">
+          <span class="font-bold tracking-tight">9:41</span>
+          <div class="flex items-center gap-2">
+            <!-- Offline Slash Icon -->
+            <svg class="w-3.5 h-3.5 text-[#5D6068]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M1 1l22 22m-9-9.5A7.96 7.96 0 0012 5c-3.1 0-5.8 1.4-7.5 3.5m10 7a4 4 0 00-5.5-5.5M8.5 16.5A6 6 0 0112 15c1.4 0 2.7.5 3.7 1.3"/>
+            </svg>
+            <span class="text-[10px] font-mono-tabular font-bold px-1.5 py-0.5 rounded bg-[#EBF2EE] text-[#3B6E52] border border-[#C5D9CE]">AIR-GAP</span>
+            <!-- Battery -->
+            <div class="w-5 h-2.5 border border-[#16171A] rounded-sm p-0.5 flex items-center">
+              <div class="h-full w-3.5 bg-[#16171A] rounded-2xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- App Top Bar -->
+        <div class="px-5 py-2.5 flex items-center justify-between border-b border-[#E2DED5] flex-shrink-0">
+          <div class="flex items-center gap-3">
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#16171A] active:translate-y-0.5 shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div>
+              <h2 class="text-[16px] font-bold text-[#16171A] tracking-tight leading-none">Add credit card</h2>
+              <span class="text-[10px] font-mono-tabular text-[#8D9099] uppercase tracking-wider">Step 1 of 2</span>
+            </div>
+          </div>
+          <!-- Right Icons: OCR + NFC -->
+          <div class="flex items-center gap-2">
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#5D6068] title='Camera OCR'>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </button>
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#5D6068] title='NFC Tap'>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 7.5a6 6 0 018 0m-6.5 3a2.5 2.5 0 015 0m-9-6a9.5 9.5 0 0114 0"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 px-5 pt-3 pb-3 mobile-screen-scroll overflow-y-auto flex flex-col">
+          
+          <!-- Live Card Preview (Neutral Matte Graphite) -->
+          <div class="card-slab bg-[#1F2227] text-white p-4 flex flex-col justify-between flex-shrink-0">
+            <div class="card-highlight"></div>
+            
+            <!-- Card Header -->
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-5 h-5 rounded border border-dashed border-[#5D6068] flex items-center justify-center">
+                  <span class="w-1.5 h-1.5 rounded-full bg-[#8D9099] animate-pulse"></span>
+                </div>
+                <span class="text-[10px] font-mono-tabular uppercase tracking-widest text-[#8D9099]">READING BIN…</span>
+              </div>
+              <!-- Contactless Wave -->
+              <svg class="w-4 h-4 text-[#8D9099]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 7.5a6 6 0 018 0m-6.5 3a2.5 2.5 0 015 0"/>
+              </svg>
+            </div>
+
+            <!-- EMV Chip -->
+            <div class="emv-chip w-9 h-7 my-1.5">
+              <div class="emv-line-h"></div>
+              <div class="emv-line-v"></div>
+            </div>
+
+            <!-- Embossed Card Number -->
+            <div class="text-[17px] font-bold card-emboss text-[#FAF9F6] tracking-wider my-0.5">
+              4532&nbsp;&nbsp;81<span class="text-[#8D9099]">••&nbsp;&nbsp;••••&nbsp;&nbsp;••••</span>
+            </div>
+
+            <!-- Footer Details -->
+            <div class="flex items-end justify-between pt-1 text-[9px] font-mono-tabular text-[#8D9099]">
+              <div>
+                <span class="block uppercase text-[7px] tracking-wider text-[#5D6068]">CARDHOLDER</span>
+                <span class="text-[#FAF9F6] uppercase">VAULT HOLDER</span>
+              </div>
+              <div>
+                <span class="block uppercase text-[7px] tracking-wider text-[#5D6068]">VALID THRU</span>
+                <span class="text-[#FAF9F6]">MM/YY</span>
+              </div>
+              <!-- Generic Network Circles -->
+              <div class="flex -space-x-1.5 opacity-60">
+                <div class="w-4 h-4 rounded-full border border-white/60 bg-white/20"></div>
+                <div class="w-4 h-4 rounded-full border border-white/60 bg-white/30"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Area -->
+          <div class="mt-3 flex-shrink-0">
+            <div class="flex justify-between items-baseline mb-1">
+              <label class="text-[10px] font-mono-tabular font-semibold uppercase tracking-wider text-[#16171A]">CARD NUMBER</label>
+              <span class="text-[9px] font-mono-tabular text-[#8D9099]">Offline lookup: active</span>
+            </div>
+
+            <!-- Card Number Input (Focused with Terracotta Border) -->
+            <div class="relative bg-white rounded-xl border-[1.5px] border-[#B86B35] px-3.5 py-2.5 shadow-[0_2px_0_0_#CCC6B9] flex items-center justify-between">
+              <div class="flex items-center gap-1">
+                <span class="text-[16px] font-mono-tabular font-bold text-[#16171A] tracking-wider">4532 81</span>
+                <!-- Cursor -->
+                <span class="w-[2px] h-5 bg-[#B86B35] animate-pulse"></span>
+              </div>
+              <span class="px-2 py-0.5 rounded text-[9px] font-mono-tabular font-medium bg-[#F7EFE9] text-[#B86B35] border border-[#E8D4C5]">
+                Network: Generic 16-digit
+              </span>
+            </div>
+
+            <div class="flex items-center gap-2 mt-2 px-1">
+              <div class="w-1.5 h-1.5 rounded-full bg-[#B86B35] animate-pulse"></div>
+              <span class="text-[10px] font-mono-tabular text-[#5D6068]">Analyzing 453281 against local 68,000 IIN table…</span>
+            </div>
+          </div>
+
+          <!-- Custom In-App Numeric Keypad (Extruded White Plates) -->
+          <div class="mt-auto pt-2">
+            <div class="grid grid-cols-3 gap-2">
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">1</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">2</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">3</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">4</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">5</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">6</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">7</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">8</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">9</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex items-center justify-center text-[#5D6068] active:translate-y-0.5">
+                <!-- Paste / Clipboard -->
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+                </svg>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5">
+                <span class="font-mono-tabular font-bold text-lg leading-none">0</span>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex items-center justify-center text-[#B83A3A] active:translate-y-0.5">
+                <!-- Backspace -->
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.5-6.5A1.5 1.5 0 0110.56 5H20a2 2 0 012 2v10a2 2 0 01-2 2h-9.44a1.5 1.5 0 01-1.06-.44L3 12z"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Gesture Bar -->
+        <div class="h-5 flex items-center justify-center flex-shrink-0">
+          <div class="w-28 h-1 bg-[#16171A] rounded-full opacity-30"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============================================================== -->
+    <!-- STATE 2: 8 DIGITS ENTERED (OFFLINE BANK AUTO-DETECTED) -->
+    <!-- ============================================================== -->
+    <div class="flex flex-col items-center w-[390px] flex-shrink-0">
+      <div class="w-full mb-3 flex items-center justify-between px-2">
+        <span class="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#3B6E52] bg-[#EBF2EE] px-2.5 py-1 rounded border border-[#C5D9CE]">State 02</span>
+        <span class="text-xs font-mono-tabular font-semibold text-[#16171A]">8+ Digits · Bank Auto-Detected</span>
+      </div>
+
+      <!-- Device Container (390 x 844) -->
+      <div class="w-[390px] h-[844px] bg-[#F4F2ED] rounded-[40px] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border-[6px] border-[#16171A] flex flex-col relative overflow-hidden">
+        
+        <!-- Status Bar -->
+        <div class="pt-3 px-6 pb-2 flex justify-between items-center text-xs font-mono-tabular text-[#16171A] select-none flex-shrink-0">
+          <span class="font-bold tracking-tight">9:41</span>
+          <div class="flex items-center gap-2">
+            <svg class="w-3.5 h-3.5 text-[#5D6068]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M1 1l22 22m-9-9.5A7.96 7.96 0 0012 5c-3.1 0-5.8 1.4-7.5 3.5m10 7a4 4 0 00-5.5-5.5M8.5 16.5A6 6 0 0112 15c1.4 0 2.7.5 3.7 1.3"/>
+            </svg>
+            <span class="text-[10px] font-mono-tabular font-bold px-1.5 py-0.5 rounded bg-[#EBF2EE] text-[#3B6E52] border border-[#C5D9CE]">AIR-GAP</span>
+            <div class="w-5 h-2.5 border border-[#16171A] rounded-sm p-0.5 flex items-center">
+              <div class="h-full w-3.5 bg-[#16171A] rounded-2xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- App Top Bar -->
+        <div class="px-5 py-2.5 flex items-center justify-between border-b border-[#E2DED5] flex-shrink-0">
+          <div class="flex items-center gap-3">
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#16171A] active:translate-y-0.5 shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div>
+              <h2 class="text-[16px] font-bold text-[#16171A] tracking-tight leading-none">Add credit card</h2>
+              <span class="text-[10px] font-mono-tabular text-[#8D9099] uppercase tracking-wider">Step 1 of 2</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#5D6068]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </button>
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#5D6068]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 7.5a6 6 0 018 0m-6.5 3a2.5 2.5 0 015 0m-9-6a9.5 9.5 0 0114 0"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Content -->
+        <div class="flex-1 px-5 pt-3 pb-3 mobile-screen-scroll overflow-y-auto flex flex-col">
+          
+          <!-- Live Card Preview (Bottle Green #1F3A2E) -->
+          <div class="card-slab bg-[#1F3A2E] text-white p-4 flex flex-col justify-between flex-shrink-0 transition-colors duration-300">
+            <div class="card-highlight"></div>
+            
+            <!-- Card Header: Clean Monogram + Meridian Bank + Platinum -->
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-5 h-5 rounded bg-white/15 border border-white/25 flex items-center justify-center">
+                  <span class="text-[10px] font-black text-[#ECC274] leading-none">M</span>
+                </div>
+                <div>
+                  <span class="text-[11px] font-bold tracking-tight text-white block leading-none">MERIDIAN BANK</span>
+                  <span class="text-[8px] font-mono-tabular text-white/60 tracking-wider">WORLD ELITE</span>
+                </div>
+              </div>
+              <div class="px-2 py-0.5 rounded bg-white/10 border border-white/20 text-[9px] font-mono-tabular font-semibold tracking-wider text-[#ECC274]">
+                PLATINUM
+              </div>
+            </div>
+
+            <!-- EMV Chip -->
+            <div class="emv-chip w-9 h-7 my-1.5">
+              <div class="emv-line-h"></div>
+              <div class="emv-line-v"></div>
+            </div>
+
+            <!-- Embossed Card Number -->
+            <div class="text-[17px] font-bold card-emboss text-[#FAF9F6] tracking-wider my-0.5">
+              4532&nbsp;&nbsp;8810&nbsp;&nbsp;2244&nbsp;&nbsp;<span class="text-white/40">••••</span>
+            </div>
+
+            <!-- Footer Details -->
+            <div class="flex items-end justify-between pt-1 text-[9px] font-mono-tabular text-white/70">
+              <div>
+                <span class="block uppercase text-[7px] tracking-wider text-white/40">CARDHOLDER</span>
+                <span class="text-white uppercase">A. MEHTA</span>
+              </div>
+              <div>
+                <span class="block uppercase text-[7px] tracking-wider text-white/40">VALID THRU</span>
+                <span class="text-white">MM/YY</span>
+              </div>
+              <!-- Generic Network Circles -->
+              <div class="flex -space-x-1.5">
+                <div class="w-4 h-4 rounded-full border border-white/80 bg-white/30"></div>
+                <div class="w-4 h-4 rounded-full border border-white/80 bg-white/40"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Form Area -->
+          <div class="mt-3 flex-shrink-0 space-y-2.5">
+            <div>
+              <div class="flex justify-between items-baseline mb-1">
+                <label class="text-[10px] font-mono-tabular font-semibold uppercase tracking-wider text-[#16171A]">CARD NUMBER</label>
+                <span class="text-[9px] font-mono-tabular text-[#5D6068]">12 of 16 digits</span>
+              </div>
+              <div class="bg-white rounded-xl border border-[#E2DED5] px-3.5 py-2.5 shadow-[0_2px_0_0_#CCC6B9] flex items-center justify-between">
+                <div class="flex items-center gap-1">
+                  <span class="text-[15px] font-mono-tabular font-bold text-[#16171A] tracking-wider">4532 8810 2244</span>
+                  <span class="w-[2px] h-5 bg-[#16171A] animate-pulse"></span>
+                </div>
+                <span class="text-[10px] font-mono-tabular text-[#8D9099]">4 left</span>
+              </div>
+            </div>
+
+            <!-- Auto-Populated Bank Field -->
+            <div class="bg-[#FAF9F6] border border-[#E2DED5] rounded-xl p-3 shadow-sm">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded bg-[#1F3A2E] text-[#ECC274] font-bold text-xs flex items-center justify-center">
+                    M
+                  </div>
+                  <div>
+                    <span class="text-xs font-bold text-[#16171A] block">Meridian Bank</span>
+                    <span class="text-[9px] font-mono-tabular text-[#5D6068]">Credit · Platinum · BIN 45328810</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[9px] font-mono-tabular font-semibold bg-[#F7EFE9] text-[#B86B35] border border-[#E8D4C5]">
+                  Detected offline
+                </span>
+              </div>
+            </div>
+
+            <!-- Form Progress Note -->
+            <div class="p-2.5 bg-[#FAF9F6] border border-dashed border-[#CCC6B9] rounded-xl flex items-center gap-2">
+              <div class="w-4 h-4 rounded-full bg-[#EBF2EE] border border-[#3B6E52] flex items-center justify-center text-[#3B6E52] flex-shrink-0">
+                <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </div>
+              <span class="text-[10px] font-mono-tabular text-[#5D6068]">BIN signature matched in 0.4ms from local SQLite ledger</span>
+            </div>
+          </div>
+
+          <!-- Keypad Continues -->
+          <div class="mt-auto pt-2">
+            <div class="grid grid-cols-3 gap-2">
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">1</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">2</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">3</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">4</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">5</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">6</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">7</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">8</span></button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A] active:translate-y-0.5"><span class="font-mono-tabular font-bold text-lg leading-none">9</span></button>
+              <button class="plate-key h-11 rounded-xl flex items-center justify-center text-[#5D6068]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+              </button>
+              <button class="plate-key h-11 rounded-xl flex flex-col items-center justify-center text-[#16171A]"><span class="font-mono-tabular font-bold text-lg leading-none">0</span></button>
+              <button class="plate-key h-11 rounded-xl flex items-center justify-center text-[#B83A3A]">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.5-6.5A1.5 1.5 0 0110.56 5H20a2 2 0 012 2v10a2 2 0 01-2 2h-9.44a1.5 1.5 0 01-1.06-.44L3 12z"/></svg>
+              </button>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Gesture Bar -->
+        <div class="h-5 flex items-center justify-center flex-shrink-0">
+          <div class="w-28 h-1 bg-[#16171A] rounded-full opacity-30"></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ============================================================== -->
+    <!-- STATE 3: COMPLETE 16 DIGITS (VALIDATED & READY TO SEAL) -->
+    <!-- ============================================================== -->
+    <div class="flex flex-col items-center w-[390px] flex-shrink-0">
+      <div class="w-full mb-3 flex items-center justify-between px-2">
+        <span class="text-xs font-mono-tabular font-bold uppercase tracking-wider text-[#16171A] bg-[#FFFFFF] px-2.5 py-1 rounded border border-[#CCC6B9] shadow-sm">State 03</span>
+        <span class="text-xs font-mono-tabular font-semibold text-[#16171A]">16 Digits · Validated & Ready</span>
+      </div>
+
+      <!-- Device Container (390 x 844) -->
+      <div class="w-[390px] h-[844px] bg-[#F4F2ED] rounded-[40px] shadow-[0_20px_50px_rgba(0,0,0,0.18)] border-[6px] border-[#16171A] flex flex-col relative overflow-hidden">
+        
+        <!-- Status Bar -->
+        <div class="pt-3 px-6 pb-2 flex justify-between items-center text-xs font-mono-tabular text-[#16171A] select-none flex-shrink-0">
+          <span class="font-bold tracking-tight">9:41</span>
+          <div class="flex items-center gap-2">
+            <svg class="w-3.5 h-3.5 text-[#5D6068]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M1 1l22 22m-9-9.5A7.96 7.96 0 0012 5c-3.1 0-5.8 1.4-7.5 3.5m10 7a4 4 0 00-5.5-5.5M8.5 16.5A6 6 0 0112 15c1.4 0 2.7.5 3.7 1.3"/>
+            </svg>
+            <span class="text-[10px] font-mono-tabular font-bold px-1.5 py-0.5 rounded bg-[#EBF2EE] text-[#3B6E52] border border-[#C5D9CE]">AIR-GAP</span>
+            <div class="w-5 h-2.5 border border-[#16171A] rounded-sm p-0.5 flex items-center">
+              <div class="h-full w-3.5 bg-[#16171A] rounded-2xs"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- App Top Bar -->
+        <div class="px-5 py-2.5 flex items-center justify-between border-b border-[#E2DED5] flex-shrink-0">
+          <div class="flex items-center gap-3">
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#16171A] active:translate-y-0.5 shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <div>
+              <h2 class="text-[16px] font-bold text-[#16171A] tracking-tight leading-none">Add credit card</h2>
+              <span class="text-[10px] font-mono-tabular text-[#3B6E52] font-semibold uppercase tracking-wider">Ready to seal</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button class="w-8 h-8 rounded-lg bg-[#FAF9F6] border border-[#E2DED5] flex items-center justify-center text-[#5D6068]">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <circle cx="12" cy="13" r="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Content with Full Form -->
+        <div class="flex-1 px-5 pt-2.5 pb-2 mobile-screen-scroll overflow-y-auto flex flex-col space-y-2.5">
+          
+          <!-- Live Card Preview (Complete Bottle Green) -->
+          <div class="card-slab bg-[#1F3A2E] text-white p-3.5 flex flex-col justify-between flex-shrink-0">
+            <div class="card-highlight"></div>
+            
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-5 h-5 rounded bg-white/15 border border-white/25 flex items-center justify-center">
+                  <span class="text-[10px] font-black text-[#ECC274] leading-none">M</span>
+                </div>
+                <div>
+                  <span class="text-[11px] font-bold tracking-tight text-white block leading-none">MERIDIAN BANK</span>
+                  <span class="text-[8px] font-mono-tabular text-white/60 tracking-wider">WORLD ELITE ARCHIVAL</span>
+                </div>
+              </div>
+              <div class="px-2 py-0.5 rounded bg-white/10 border border-white/20 text-[9px] font-mono-tabular font-semibold tracking-wider text-[#ECC274]">
+                PLATINUM
+              </div>
+            </div>
+
+            <!-- EMV Chip -->
+            <div class="emv-chip w-8 h-6 my-1">
+              <div class="emv-line-h"></div>
+              <div class="emv-line-v"></div>
+            </div>
+
+            <!-- Full 16 Embossed Digits -->
+            <div class="text-[16px] font-bold card-emboss text-[#FAF9F6] tracking-wider my-0.5">
+              4532&nbsp;&nbsp;8810&nbsp;&nbsp;2244&nbsp;&nbsp;9021
+            </div>
+
+            <!-- Footer Details -->
+            <div class="flex items-end justify-between pt-0.5 text-[9px] font-mono-tabular text-white/80">
+              <div>
+                <span class="block uppercase text-[7px] tracking-wider text-white/40">CARDHOLDER</span>
+                <span class="text-white font-semibold">A. MEHTA</span>
+              </div>
+              <div>
+                <span class="block uppercase text-[7px] tracking-wider text-white/40">VALID THRU</span>
+                <span class="text-white font-semibold">08/29</span>
+              </div>
+              <div class="flex -space-x-1.5">
+                <div class="w-4 h-4 rounded-full border border-white/80 bg-white/30"></div>
+                <div class="w-4 h-4 rounded-full border border-white/80 bg-white/40"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Flip to Back Pill -->
+          <div class="flex justify-center -mt-1">
+            <button class="inline-flex items-center gap-1.5 px-3 py-1 bg-white border border-[#E2DED5] rounded-full text-[10px] font-mono-tabular text-[#5D6068] shadow-sm active:translate-y-0.5">
+              <svg class="w-3 h-3 text-[#B86B35]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+              </svg>
+              <span>Flip to back (CVV)</span>
+            </button>
+          </div>
+
+          <!-- Validated Form Fields -->
+          <div class="space-y-2">
+            
+            <!-- Card Number (Validated with Sage Checkmark) -->
+            <div>
+              <div class="flex justify-between items-baseline mb-0.5">
+                <label class="text-[9px] font-mono-tabular font-semibold uppercase tracking-wider text-[#16171A]">CARD NUMBER</label>
+                <span class="inline-flex items-center gap-1 text-[9px] font-mono-tabular font-bold text-[#3B6E52] bg-[#EBF2EE] px-1.5 py-0.5 rounded border border-[#C5D9CE]">
+                  <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                  Luhn valid
+                </span>
+              </div>
+              <div class="bg-white rounded-lg border border-[#E2DED5] px-3 py-1.5 shadow-[0_1.5px_0_0_#CCC6B9] flex items-center justify-between">
+                <span class="text-[13px] font-mono-tabular font-bold text-[#16171A]">4532 8810 2244 9021</span>
+                <span class="w-2 h-2 rounded-full bg-[#3B6E52]"></span>
+              </div>
+            </div>
+
+            <!-- Bank Field with Pick Link -->
+            <div class="bg-[#FAF9F6] border border-[#E2DED5] rounded-lg px-3 py-1.5 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-5 h-5 rounded bg-[#1F3A2E] text-[#ECC274] font-bold text-[10px] flex items-center justify-center">M</div>
+                <div>
+                  <span class="text-[11px] font-bold text-[#16171A] leading-tight block">Meridian Bank</span>
+                  <span class="text-[8px] font-mono-tabular text-[#5D6068]">Detected via offline BIN 453288</span>
+                </div>
+              </div>
+              <a href="#" class="text-[9px] font-mono-tabular text-[#B86B35] underline decoration-dotted font-medium">Not right? Pick bank</a>
+            </div>
+
+            <!-- Side-by-side Inputs: Expiry and CVV -->
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[9px] font-mono-tabular font-semibold uppercase tracking-wider text-[#16171A] block mb-0.5">EXPIRY</label>
+                <div class="bg-white rounded-lg border border-[#E2DED5] px-3 py-1.5 shadow-[0_1.5px_0_0_#CCC6B9]">
+                  <span class="text-xs font-mono-tabular font-bold text-[#16171A]">08/29</span>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between items-center mb-0.5">
+                  <label class="text-[9px] font-mono-tabular font-semibold uppercase tracking-wider text-[#16171A]">CVV</label>
+                  <span class="text-[8px] font-mono-tabular text-[#B86B35]">Tier-2 locked</span>
+                </div>
+                <div class="bg-white rounded-lg border border-[#E2DED5] px-3 py-1.5 shadow-[0_1.5px_0_0_#CCC6B9] flex items-center justify-between">
+                  <span class="text-xs font-mono-tabular font-bold text-[#16171A]">•••</span>
+                  <svg class="w-3 h-3 text-[#B86B35]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cardholder Name -->
+            <div>
+              <label class="text-[9px] font-mono-tabular font-semibold uppercase tracking-wider text-[#16171A] block mb-0.5">CARDHOLDER NAME</label>
+              <div class="bg-white rounded-lg border border-[#E2DED5] px-3 py-1.5 shadow-[0_1.5px_0_0_#CCC6B9]">
+                <span class="text-xs font-semibold text-[#16171A] uppercase tracking-wide">A. MEHTA</span>
+              </div>
+            </div>
+
+            <!-- Perks Chips -->
+            <div>
+              <label class="text-[9px] font-mono-tabular font-semibold uppercase tracking-wider text-[#5D6068] block mb-1">LOCAL REWARD TAGS</label>
+              <div class="flex flex-wrap gap-1.5">
+                <span class="plate-chip px-2 py-0.5 rounded-md text-[9px] font-mono-tabular text-[#16171A] font-medium">+ Lounge</span>
+                <span class="plate-chip px-2 py-0.5 rounded-md text-[9px] font-mono-tabular text-[#16171A] font-medium">+ 5% Online</span>
+                <span class="plate-chip px-2 py-0.5 rounded-md text-[9px] font-mono-tabular text-[#16171A] font-medium">+ Fuel</span>
+              </div>
+            </div>
+
+            <!-- Billing Cycle Day -->
+            <div class="bg-[#FAF9F6] border border-[#E2DED5] rounded-lg px-2.5 py-1.5 flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <svg class="w-3 h-3 text-[#5D6068]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span class="text-[10px] text-[#16171A] font-medium">18th of month</span>
+              </div>
+              <span class="text-[9px] font-mono-tabular text-[#8D9099]">Remind 5 days before</span>
+            </div>
+
+          </div>
+
+          <!-- Sticky Bottom Plate Button -->
+          <div class="pt-1 mt-auto">
+            <button class="w-full plate-primary h-11 rounded-xl text-xs font-bold font-mono-tabular uppercase tracking-wider flex items-center justify-center gap-2 active:translate-y-0.5 transition-transform">
+              <svg class="w-3.5 h-3.5 text-[#ECC274]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+              </svg>
+              <span>Seal card in vault</span>
+            </button>
+            <div class="text-center mt-1">
+              <span class="text-[8px] font-mono-tabular text-[#8D9099]">Zero bytes transmitted · Encrypted on device</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Gesture Bar -->
+        <div class="h-5 flex items-center justify-center flex-shrink-0">
+          <div class="w-28 h-1 bg-[#16171A] rounded-full opacity-30"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Technical Spec Footer Note -->
+  <footer class="w-full max-w-[1280px] mt-8 pt-4 border-t border-[#D8D2C5] flex flex-col md:flex-row items-center justify-between text-xs font-mono-tabular text-[#5D6068]">
+    <div class="flex items-center gap-2">
+      <span class="w-2 h-2 rounded-full bg-[#3B6E52]"></span>
+      <span>BxB Offline Card Vault Protocol · Version 1.4-airgap</span>
+    </div>
+    <div class="mt-2 md:mt-0">
+      ISO/IEC 7810 ID-1 standard · Local SQLite BIN Ledger · Strict Archival Light
+    </div>
+  </footer>
+
+</body>
+</html>

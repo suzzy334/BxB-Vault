@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name" translatable="false">BXB Vault</string>
+    <string name="autofill_service_label">BXB Vault (Offline)</string>
+</resources>

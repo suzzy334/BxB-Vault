@@ -1,0 +1,8 @@
+HSPLcom/bxb/blackbox/BxBApplication;->onCreate()V
+HSPLcom/bxb/blackbox/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/bxb/core/crypto/TinkPreferencesStore;->loadMetadataResult(**)**
+HSPLcom/bxb/core/crypto/VaultSecurityRepository;->verifyGate1Pin(**)**
+HSPLcom/bxb/core/vault/BxBCoreSdk;-><init>(Landroid/content/Context;)V
+HSPLcom/bxb/core/vault/BxBCoreSdk$Companion;->loadNativeSqlCipher()Z
+Lcom/bxb/blackbox/ui/still/StillThemeKt;
+Lcom/bxb/blackbox/ui/still/StillComponentsKt;

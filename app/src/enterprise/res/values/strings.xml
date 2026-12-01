@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BxB Enterprise</string>
+    <string name="enterprise_brand_label">BxB Enterprise</string>
+    <string name="enterprise_accent_hex">#B86B35</string>
+    <string name="mdm_disable_export_title">Disable Vault Exports</string>
+    <string name="mdm_disable_export_desc">Blocks .enc file and Multi-QR vault exports under managed device policy.</string>
+    <string name="mdm_disable_ghost_title">Disable Decoy Vault</string>
+    <string name="mdm_disable_ghost_desc">Disables configuration of decoy vault credentials under managed device policy.</string>
+    <string name="mdm_force_lock_title">Maximum Auto-Lock Delay (seconds)</string>
+    <string name="mdm_force_lock_desc">Maximum idle or background timeout before the vault automatically seals.</string>
+    <string name="mdm_brand_title">White-Label Display Name</string>
+    <string name="mdm_brand_desc">Optional enterprise display brand name shown inside the header.</string>
+</resources>
