@@ -30,22 +30,22 @@ object StillMotion {
     const val STAGGER_CHUNK_MS = 45
 
     fun <T> tactileSpring() = spring<T>(
-        dampingRatio = 0.72f,
+        dampingRatio = 1f,
         stiffness = Spring.StiffnessMediumLow
     )
 
     fun <T> cardFlipSpring() = spring<T>(
-        dampingRatio = 0.76f,
+        dampingRatio = 1f,
         stiffness = 240f
     )
 
     fun <T> cardFanSpring() = spring<T>(
-        dampingRatio = 0.68f,
+        dampingRatio = 1f,
         stiffness = 220f
     )
 
     fun <T> lanyardSwingSpring() = spring<T>(
-        dampingRatio = 0.42f,
+        dampingRatio = 1f,
         stiffness = 190f
     )
 }
@@ -79,6 +79,7 @@ data class StillColors(
     val border: Color,
     val borderStrong: Color,
     val accent: Color,
+    val accentText: Color,
     val accentSoft: Color,
     val accentInk: Color,
     val sage: Color,
@@ -93,33 +94,34 @@ data class StillColors(
 )
 
 /**
- * Minimal Luxury + Archival Ivory Light palette:
- * Gallery Ivory canvas (#F8F6F1), crisp White paper cards (#FFFFFF),
- * Charcoal ink (#141518), warm Cognac/Terracotta accent (#B86B35).
+ * STILL Archival Paper (Light ONLY) palette (v5 §12.1 & §12.8).
+ * Canvas Paper (#F4F2ED), Deeper Paper (#EAE7DF), Crisp Paper (#FFFFFF),
+ * Primary Ink (#16171A), Terracotta (#B86B35) + Text-Safe TerracottaDeep (#A05D2E).
  */
 val StillLightColors = StillColors(
     isDark = false,
-    bg = Color(0xFFF8F6F1),
-    bgSubtle = Color(0xFFEEEBE3),
+    bg = Color(0xFFF4F2ED),
+    bgSubtle = Color(0xFFEAE7DF),
     surface = Color(0xFFFFFFFF),
-    surfaceElevated = Color(0xFFFCFBF8),
-    surfacePressed = Color(0xFFF2EFE8),
-    ink = Color(0xFF141518),
-    inkSecondary = Color(0xFF5A5D66),
-    inkTertiary = Color(0xFF8C8F98),
-    border = Color(0xFFE5E1D8),
-    borderStrong = Color(0xFFCBC5B8),
+    surfaceElevated = Color(0xFFFAF9F6),
+    surfacePressed = Color(0xFFF0EDE5),
+    ink = Color(0xFF16171A),
+    inkSecondary = Color(0xFF5D6068),
+    inkTertiary = Color(0xFF8D9099),
+    border = Color(0xFFE2DED5),
+    borderStrong = Color(0xFFCCC6B9),
     accent = Color(0xFFB86B35),
-    accentSoft = Color(0xFFF7EFE8),
+    accentText = Color(0xFFA05D2E),
+    accentSoft = Color(0xFFF7EFE9),
     accentInk = Color(0xFFFFFFFF),
-    sage = Color(0xFF386B4F),
-    sageSoft = Color(0xFFEAF2ED),
+    sage = Color(0xFF3B6E52),
+    sageSoft = Color(0xFFEBF2EE),
     crimson = Color(0xFFB83A3A),
     crimsonSoft = Color(0xFFF8ECEC),
-    card1Bg = Color(0xFF1A1D22),
-    card2Bg = Color(0xFF1C352A),
-    card3Bg = Color(0xFF18243B),
-    cardInk = Color(0xFFF8F6F1),
+    card1Bg = Color(0xFF1F2227),
+    card2Bg = Color(0xFF1F3A2E),
+    card3Bg = Color(0xFF1B2740),
+    cardInk = Color(0xFFF4F2ED),
     cardMuted = Color(0xFFA7ADB8)
 )
 

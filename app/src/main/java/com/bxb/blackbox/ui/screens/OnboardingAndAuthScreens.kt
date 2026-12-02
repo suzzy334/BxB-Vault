@@ -334,11 +334,7 @@ fun OnboardingScreen(
     var showAirgapSheet by remember { mutableStateOf(false) }
 
     if (showAirgapSheet) {
-        LocalOnlyVerificationSheet(
-            hasInternetPermission = sessionState.tamperReport.hasInternetPermissionInManifest,
-            hasTamperWarning = sessionState.tamperReport.hasAnyRisk,
-            onDismiss = { showAirgapSheet = false }
-        )
+        LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
     }
 
     if (authState.pendingOnboardingRecoveryAck && authState.onboardingGeneratedRecoveryCode != null) {
@@ -451,7 +447,7 @@ fun OnboardingScreen(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            repeat(4) { i ->
+            repeat(2) { i ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -464,63 +460,9 @@ fun OnboardingScreen(
 
         when (step) {
             0 -> {
-                Spacer(Modifier.height(6.dp))
-                StillSurfaceCard(padding = 20.dp, extruded = true) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        StillIcon(glyph = StillGlyph.VAULT, contentDescription = null, size = 32.dp, filled = true, tint = colors.accent)
-                        Text(
-                            text = "Your Identity.\nSealed. Local. Yours.",
-                            color = colors.ink,
-                            fontSize = 26.sp,
-                            fontWeight = FontWeight.Bold,
-                            lineHeight = 32.sp
-                        )
-                        Text(
-                            text = "Offline encrypted vault for cards, IDs, tickets, folios, vehicle records, seeds, files, and lossless media.",
-                            color = colors.inkSecondary,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        )
-                    }
-                }
-                StillSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FeatureFact("0 KB Network Usage", "No INTERNET, Wi-Fi, or telemetry permissions.")
-                        HorizontalDivider(color = colors.border)
-                        FeatureFact("Hardware Encryption", "AES-256-GCM + SQLCipher + Argon2id locally.")
-                        HorizontalDivider(color = colors.border)
-                        FeatureFact("Cards-Only PIN Lock", "Cards lock behind an extra 4-digit room PIN.")
-                    }
-                }
-                StillPrimaryButton(text = "Continue", onClick = { step = 1 })
-            }
-
-            1 -> {
-                Text("10 Archival Sections", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "Everything lives inside calm archival folders — offline BIN detection, 4-corner scanner, and QR transfer.",
-                    color = colors.inkSecondary,
-                    fontSize = 13.sp
-                )
-                StillSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FeatureFact("Cards & Quick Pay", "Offline 3-layer BIN lookup, NFC chip read, OCR & 15s clipboard burn.")
-                        HorizontalDivider(color = colors.border)
-                        FeatureFact("IDs, Tickets & Folios", "Instant boarding pass brightness lock, medical folios & Aadhaar checks.")
-                        HorizontalDivider(color = colors.border)
-                        FeatureFact("Files & Lossless Media", "Byte-for-byte original photos, PDF reader, and chunked video playback.")
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StillSecondaryButton("Back", onClick = { step = 0 }, modifier = Modifier.weight(1f))
-                    StillPrimaryButton("Set Gate 1 PIN", onClick = { step = 2 }, modifier = Modifier.weight(1f))
-                }
-            }
-
-            2 -> {
                 Text("Step 1 · Opening PIN", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "6-digit fast entry PIN.",
+                    text = "6-digit opening PIN. Encrypted on this device.",
                     color = colors.inkSecondary,
                     fontSize = 13.sp
                 )
@@ -546,21 +488,18 @@ fun OnboardingScreen(
                 if (localError != null) {
                     Text(localError!!, color = colors.crimson, fontSize = 12.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StillSecondaryButton("Back", onClick = { step = 1 }, modifier = Modifier.weight(1f))
-                    StillPrimaryButton(
-                        text = "Next · Seal Password",
-                        enabled = pinInput.length == 6,
-                        onClick = {
-                            localError = null
-                            step = 3
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                StillPrimaryButton(
+                    text = "Next · Seal Password",
+                    enabled = pinInput.length == 6,
+                    onClick = {
+                        localError = null
+                        step = 1
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
-            3 -> {
+            else -> {
                 Text("Step 2 · Vault Seal Password", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
                     text = "Derives your local Vault Master Key.",
@@ -572,13 +511,10 @@ fun OnboardingScreen(
 
                 StillSurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedTextField(
+                        com.bxb.blackbox.ui.still.StillSecretOutlinedField(
                             value = passwordInput,
                             onValueChange = { passwordInput = it; localError = null },
-                            label = { Text("Vault Password (min 8 chars)") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                            label = "Vault Password (min 8 chars)",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Row(
@@ -589,12 +525,12 @@ fun OnboardingScreen(
                             Text(
                                 text = "Strength: $strengthScore%",
                                 style = MonoTabularStyle,
-                                color = if (strengthScore >= 60) colors.sage else colors.accent,
+                                color = if (strengthScore >= 60) colors.sage else colors.accentText,
                                 fontSize = 11.sp
                             )
                             Text(
                                 text = "Suggest Passphrase",
-                                color = colors.accent,
+                                color = colors.accentText,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.clickable {
@@ -604,13 +540,10 @@ fun OnboardingScreen(
                                 }
                             )
                         }
-                        OutlinedTextField(
+                        com.bxb.blackbox.ui.still.StillSecretOutlinedField(
                             value = confirmPasswordInput,
                             onValueChange = { confirmPasswordInput = it; localError = null },
-                            label = { Text("Confirm Password") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                            label = "Confirm Password",
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -679,7 +612,7 @@ fun OnboardingScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StillSecondaryButton("Back", onClick = { step = 2 }, modifier = Modifier.weight(1f))
+                    StillSecondaryButton("Back", onClick = { step = 0 }, modifier = Modifier.weight(1f))
                     StillPrimaryButton(
                         text = if (authState.isBusy) "Calibrating..." else "Create Vault",
                         enabled = !authState.isBusy,
@@ -714,15 +647,6 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun FeatureFact(title: String, subtitle: String) {
-    val colors = LocalStillColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(title, color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Text(subtitle, color = colors.inkSecondary, fontSize = 12.sp)
-    }
-}
-
-@Composable
 fun Gate1PinScreen(
     sessionState: SessionUiState,
     authState: AuthUiState,
@@ -734,11 +658,7 @@ fun Gate1PinScreen(
     var showAirgapSheet by remember { mutableStateOf(false) }
 
     if (showAirgapSheet) {
-        LocalOnlyVerificationSheet(
-            hasInternetPermission = sessionState.tamperReport.hasInternetPermissionInManifest,
-            hasTamperWarning = sessionState.tamperReport.hasAnyRisk,
-            onDismiss = { showAirgapSheet = false }
-        )
+        LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
     }
 
     Column(
@@ -940,13 +860,10 @@ fun Gate2VaultAuthScreen(
                 }
 
                 if (sessionState.authSecurityMode != AuthSecurityMode.MAXIMUM || authState.awaitingPasswordAfterBiometric) {
-                    OutlinedTextField(
+                    com.bxb.blackbox.ui.still.StillSecretOutlinedField(
                         value = passwordInput,
                         onValueChange = { passwordInput = it },
-                        label = { Text("Vault Password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                        label = "Vault Password",
                         modifier = Modifier.fillMaxWidth()
                     )
                     StillPrimaryButton(

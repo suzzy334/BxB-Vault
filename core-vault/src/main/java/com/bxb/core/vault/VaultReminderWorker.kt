@@ -81,7 +81,7 @@ class VaultReminderWorker(
         }
 
         fun updateReminderFlag(context: Context, enabled: Boolean, hasDueItems: Boolean) {
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit(commit = true) {
                 putBoolean(KEY_ENABLED, enabled)
                 putBoolean(KEY_HAS_DUE_ITEMS, hasDueItems)
             }

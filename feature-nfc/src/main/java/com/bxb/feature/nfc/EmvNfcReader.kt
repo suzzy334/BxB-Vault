@@ -44,9 +44,7 @@ object EmvNfcReader {
             }
 
             for (aid in candidateAids) {
-                val selectAid = byteArrayOf(
-                    0x00, 0xA4.toByte(), 0x04, 0x00, aid.size.toByte()
-                ) + aid + byteArrayOf(0x00)
+                val selectAid = selectAidCommand(aid)
                 val selectResp = transceiveOrNull(isoDep, selectAid) ?: continue
                 collectedResponses += selectResp
 
@@ -54,8 +52,7 @@ object EmvNfcReader {
 
                 for (sfi in 1..4) {
                     for (record in 1..5) {
-                        val p2 = ((sfi shl 3) or 0x04).toByte()
-                        val readRec = byteArrayOf(0x00, 0xB2.toByte(), record.toByte(), p2, 0x00)
+                        val readRec = readRecordCommand(sfi, record)
                         val recResp = transceiveOrNull(isoDep, readRec) ?: continue
                         collectedResponses += recResp
                         EmvTlvParser.parseCardDataFromResponses(collectedResponses)?.let { return it }
@@ -70,11 +67,23 @@ object EmvNfcReader {
         }
     }
 
-    private fun transceiveOrNull(isoDep: IsoDep, command: ByteArray): ByteArray? {
-        val resp = runCatching { isoDep.transceive(command) }.getOrNull() ?: return null
-        if (resp.size < 2) return null
+    fun selectAidCommand(aid: ByteArray): ByteArray =
+        byteArrayOf(0x00, 0xA4.toByte(), 0x04, 0x00, aid.size.toByte()) + aid + byteArrayOf(0x00)
+
+    fun readRecordCommand(sfi: Int, record: Int): ByteArray {
+        val p2 = ((sfi shl 3) or 0x04).toByte()
+        return byteArrayOf(0x00, 0xB2.toByte(), record.toByte(), p2, 0x00)
+    }
+
+    fun hasSuccessStatusWord(resp: ByteArray): Boolean {
+        if (resp.size < 2) return false
         val sw1 = resp[resp.size - 2].toInt() and 0xFF
         val sw2 = resp[resp.size - 1].toInt() and 0xFF
-        return if (sw1 == 0x90 && sw2 == 0x00) resp else null
+        return sw1 == 0x90 && sw2 == 0x00
+    }
+
+    private fun transceiveOrNull(isoDep: IsoDep, command: ByteArray): ByteArray? {
+        val resp = runCatching { isoDep.transceive(command) }.getOrNull() ?: return null
+        return if (hasSuccessStatusWord(resp)) resp else null
     }
 }

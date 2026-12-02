@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class LockStage {
     LOADING,
@@ -88,12 +89,16 @@ class VaultSessionCoordinator(
 
     fun refreshFromStorage() {
         scope.launch {
-            container.distributionBridge.refreshMdmPolicy()
-            val bioStatus = container.biometricAuthHelper.checkStrongBiometricStatus()
-            val strongBox = container.keystoreManager.hasStrongBoxSupport()
-            val report = container.securityScanner.scan()
+            val (bioStatus, strongBox, report, res) = withContext(Dispatchers.IO) {
+                container.distributionBridge.refreshMdmPolicy()
+                val bio = container.biometricAuthHelper.checkStrongBiometricStatus()
+                val sb = container.keystoreManager.hasStrongBoxSupport()
+                val tamper = container.securityScanner.scan()
+                val metaResult = container.securityRepository.loadMetadataResult()
+                Quad(bio, sb, tamper, metaResult)
+            }
 
-            when (val res = container.securityRepository.loadMetadataResult()) {
+            when (res) {
                 is MetadataLoadResult.Empty -> {
                     _state.update {
                         it.copy(
@@ -125,11 +130,13 @@ class VaultSessionCoordinator(
         }
     }
 
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
     fun applyMetadata(
         meta: VaultSecurityMetadata,
-        bioStatus: BiometricHardwareStatus = container.biometricAuthHelper.checkStrongBiometricStatus(),
-        strongBox: Boolean = container.keystoreManager.hasStrongBoxSupport(),
-        report: DeviceTamperReport = container.securityScanner.scan()
+        bioStatus: BiometricHardwareStatus = _state.value.biometricStatus,
+        strongBox: Boolean = _state.value.hasStrongBox,
+        report: DeviceTamperReport = _state.value.tamperReport
     ) {
         val currentStage = _state.value.lockStage
         val targetStage = when {
@@ -313,12 +320,14 @@ class VaultSessionCoordinator(
         clipboardCountdownJob?.cancel()
         container.clipboardHelper.wipeNow()
         scope.launch {
-            container.vaultRepository.closeAndWipeMemory()
-            val meta = container.securityRepository.loadMetadata()
-            val stage = when {
-                !meta.isOnboarded -> LockStage.ONBOARDING
-                returnToGate1 -> LockStage.GATE1_PIN
-                else -> LockStage.GATE2_VAULT_AUTH
+            val stage = withContext(Dispatchers.IO) {
+                container.vaultRepository.closeAndWipeMemory()
+                val meta = container.securityRepository.loadMetadata()
+                when {
+                    !meta.isOnboarded -> LockStage.ONBOARDING
+                    returnToGate1 -> LockStage.GATE1_PIN
+                    else -> LockStage.GATE2_VAULT_AUTH
+                }
             }
             _state.update {
                 it.copy(
@@ -335,8 +344,11 @@ class VaultSessionCoordinator(
 
     fun syncReminderState() {
         val summaries = container.vaultRepository.itemSummaries.value
+        val enabled = _state.value.remindersEnabled
         val hasExpiring = summaries.any { isMonthYearExpiringOrExpired(it.expiryMonthYear) }
-        VaultReminderWorker.updateReminderFlag(app, _state.value.remindersEnabled, hasExpiring)
+        scope.launch(Dispatchers.IO) {
+            VaultReminderWorker.updateReminderFlag(app, enabled, hasExpiring)
+        }
     }
 
     companion object {

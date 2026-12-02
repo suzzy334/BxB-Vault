@@ -36,15 +36,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -155,13 +158,10 @@ fun TransferRouteScreen(
                         color = colors.inkSecondary,
                         fontSize = 12.sp
                     )
-                    OutlinedTextField(
+                    com.bxb.blackbox.ui.still.StillSecretOutlinedField(
                         value = passphraseInput,
                         onValueChange = { passphraseInput = it },
-                        label = { Text("Transfer Passphrase") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
+                        label = "Transfer Passphrase",
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -487,7 +487,11 @@ private fun SendPairingQrScreen(
     } else {
         uiState.sendPairingQrPayload
     }
-    val qrBitmap = remember(qrPayload) { BarcodeGenerator.generateQrBitmap(qrPayload, 640) }
+    val qrBitmap = produceState<ImageBitmap?>(initialValue = null, qrPayload) {
+        value = withContext(Dispatchers.Default) {
+            BarcodeGenerator.generateQrBitmap(qrPayload, 640)
+        }
+    }.value
     val mins = uiState.expirySecondsLeft / 60
     val secs = uiState.expirySecondsLeft % 60
 
@@ -531,7 +535,7 @@ private fun SendPairingQrScreen(
             }
             Spacer(Modifier.width(8.dp))
             Text(
-                text = String.format("%02d:%02d", mins, secs),
+                text = String.format(java.util.Locale.US, "%02d:%02d", mins, secs),
                 color = colors.accent,
                 style = MonoTabularStyle,
                 fontSize = 13.sp,

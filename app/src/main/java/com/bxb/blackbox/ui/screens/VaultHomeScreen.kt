@@ -1,9 +1,7 @@
 package com.bxb.blackbox.ui.screens
 
-import android.app.Activity
 import android.content.Intent
 import android.provider.Settings
-import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -37,16 +35,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,7 +69,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import com.bxb.blackbox.platform.BillingUiState
 import com.bxb.blackbox.platform.MdmPolicy
 import com.bxb.blackbox.ui.still.BxBMarkBadge
 import com.bxb.blackbox.ui.still.LocalOnlyVerificationSheet
@@ -91,16 +93,15 @@ import com.bxb.core.vault.VaultItemSummary
 import com.bxb.core.vault.VaultSection
 
 /**
- * Primary Archival Paper Home featuring top action bar, 30-day transfer banner,
+ * Primary Archival Paper Home featuring top action bar, transfer reminder banner,
  * Tier-0/OCR instant search, 10-Section Grid with tactile mini stack previews,
- * and floating extruded '+' creator FAB. No bottom navigation bar and no Settings tab.
+ * and floating extruded '+' creator FAB. No promotional surfaces on Home.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultHomeScreen(
     homeState: HomeUiState,
     sessionState: SessionUiState,
-    billingState: BillingUiState,
     mdmPolicy: MdmPolicy,
     brandTitle: String,
     onSearchChange: (String) -> Unit,
@@ -111,9 +112,6 @@ fun VaultHomeScreen(
     onDismissTransferBanner: () -> Unit,
     onLockVault: () -> Unit,
     onLockCardsRoom: () -> Unit,
-    onOpenSupportSheet: () -> Unit,
-    onCloseSupportSheet: () -> Unit,
-    onLaunchSupportPurchase: (Activity, String) -> Unit,
     onSetAutoLock: (AutoLockTimeout) -> Unit,
     onSetSensorShield: (Boolean) -> Unit,
     onSetReminders: (Boolean) -> Unit,
@@ -121,7 +119,6 @@ fun VaultHomeScreen(
 ) {
     val colors = LocalStillColors.current
     val context = LocalContext.current
-    val activity = LocalActivity.current
     var showAirgapSheet by remember { mutableStateOf(false) }
     var showVaultShieldSheet by remember { mutableStateOf(false) }
 
@@ -136,16 +133,7 @@ fun VaultHomeScreen(
     }
 
     if (showAirgapSheet) {
-        LocalOnlyVerificationSheet(
-            hasInternetPermission = sessionState.tamperReport.hasInternetPermissionInManifest,
-            hasTamperWarning = sessionState.tamperReport.hasAnyRisk,
-            onOpenAutofillSettings = ::openSystemAutofillSettings,
-            onOpenVaultShield = {
-                showAirgapSheet = false
-                showVaultShieldSheet = true
-            },
-            onDismiss = { showAirgapSheet = false }
-        )
+        LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
     }
 
     if (showVaultShieldSheet) {
@@ -285,51 +273,6 @@ fun VaultHomeScreen(
                     }
                 )
                 Spacer(Modifier.height(10.dp))
-            }
-        }
-    }
-
-    if (homeState.supportSheetVisible && billingState.isBillingSupported) {
-        ModalBottomSheet(
-            onDismissRequest = onCloseSupportSheet,
-            containerColor = colors.surface
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text("BxB Pro · Supporter Edition", color = colors.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "All vault storage stays offline forever. Optional Play support funds continued offline engineering.",
-                    color = colors.inkSecondary,
-                    fontSize = 12.sp
-                )
-                billingState.items.forEach { product ->
-                    StillSurfaceCard(padding = 12.dp) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(product.title, color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                Text(product.description, color = colors.inkSecondary, fontSize = 11.sp, maxLines = 2)
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            StillSecondaryButton(
-                                text = product.formattedPrice,
-                                enabled = activity != null,
-                                onClick = {
-                                    activity?.let { onLaunchSupportPurchase(it, product.productId) }
-                                }
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -485,10 +428,20 @@ fun VaultHomeScreen(
                                 fontSize = 13.sp
                             )
                         }
+                        val searchState = rememberTextFieldState(initialText = homeState.searchQuery)
+                        LaunchedEffect(homeState.searchQuery) {
+                            if (searchState.text.toString() != homeState.searchQuery) {
+                                searchState.setTextAndPlaceCursorAtEnd(homeState.searchQuery)
+                            }
+                        }
+                        LaunchedEffect(searchState) {
+                            snapshotFlow { searchState.text.toString() }.collect { q ->
+                                if (q != homeState.searchQuery) onSearchChange(q)
+                            }
+                        }
                         BasicTextField(
-                            value = homeState.searchQuery,
-                            onValueChange = onSearchChange,
-                            singleLine = true,
+                            state = searchState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             textStyle = TextStyle(color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                             cursorBrush = SolidColor(colors.accent),
                             modifier = Modifier.fillMaxWidth()
@@ -595,16 +548,6 @@ fun VaultHomeScreen(
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     softWrap = false
-                                )
-                            } else if (billingState.isBillingSupported && !billingState.isProUnlocked) {
-                                Text(
-                                    text = "Support Pro",
-                                    color = colors.accent,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.clickable(onClick = onOpenSupportSheet)
                                 )
                             }
                         }
@@ -897,8 +840,8 @@ fun EmptySectionState(
 fun formatStorageCompact(bytes: Long): String {
     if (bytes <= 0L) return "0 KB"
     val kb = bytes / 1024.0
-    if (kb < 1024.0) return String.format("%.0f KB", kb)
+    if (kb < 1024.0) return String.format(java.util.Locale.US, "%.0f KB", kb)
     val mb = kb / 1024.0
-    if (mb < 1024.0) return String.format("%.1f MB", mb)
-    return String.format("%.2f GB", mb / 1024.0)
+    if (mb < 1024.0) return String.format(java.util.Locale.US, "%.1f MB", mb)
+    return String.format(java.util.Locale.US, "%.2f GB", mb / 1024.0)
 }

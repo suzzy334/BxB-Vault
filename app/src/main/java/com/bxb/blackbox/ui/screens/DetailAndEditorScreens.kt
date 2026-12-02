@@ -53,7 +53,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -275,7 +274,7 @@ fun UniversalItemDetailScreen(
             )
 
             // Scannable Pass / Ticket Barcode Card + Brightness Max Wake Lock
-            if (isTicketOrPass && detailState.passBarcodeBitmap != null) {
+            if (isTicketOrPass) {
                 StillSurfaceCard(padding = 16.dp, extruded = true) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
@@ -899,20 +898,29 @@ fun UniversalEditorScreen(
                     tpl.fields.forEach { spec ->
                         val valStr = editorState.fieldValues[spec.key].orEmpty()
                         val warning = editorState.fieldWarnings[spec.key]
-                        OutlinedTextField(
-                            value = valStr,
-                            onValueChange = { onUpdateField(spec, it) },
-                            label = { Text(spec.label) },
-                            placeholder = if (spec.hint.isNotBlank()) { { Text(spec.hint) } } else null,
-                            singleLine = spec.type != FieldType.MULTILINE && spec.type != FieldType.SEED_PHRASE,
-                            minLines = if (spec.type == FieldType.MULTILINE || spec.type == FieldType.SEED_PHRASE) 3 else 1,
-                            visualTransformation = if (spec.type == FieldType.SECRET) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
-                            keyboardOptions = KeyboardOptions(
-                                autoCorrectEnabled = false,
-                                keyboardType = if (spec.type == FieldType.NUMBER || spec.type == FieldType.PHONE) KeyboardType.Number else KeyboardType.Text
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        if (spec.type == FieldType.SECRET) {
+                            com.bxb.blackbox.ui.still.StillSecretOutlinedField(
+                                value = valStr,
+                                onValueChange = { onUpdateField(spec, it) },
+                                label = spec.label,
+                                placeholder = spec.hint.takeIf { it.isNotBlank() },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            OutlinedTextField(
+                                value = valStr,
+                                onValueChange = { onUpdateField(spec, it) },
+                                label = { Text(spec.label) },
+                                placeholder = if (spec.hint.isNotBlank()) { { Text(spec.hint) } } else null,
+                                singleLine = spec.type != FieldType.MULTILINE && spec.type != FieldType.SEED_PHRASE,
+                                minLines = if (spec.type == FieldType.MULTILINE || spec.type == FieldType.SEED_PHRASE) 3 else 1,
+                                keyboardOptions = KeyboardOptions(
+                                    autoCorrectEnabled = false,
+                                    keyboardType = if (spec.type == FieldType.NUMBER || spec.type == FieldType.PHONE) KeyboardType.Number else KeyboardType.Text
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                         if (warning != null) {
                             Text(warning, color = colors.crimson, fontSize = 11.sp)
                         }

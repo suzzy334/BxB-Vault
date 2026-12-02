@@ -1,8 +1,11 @@
 package com.bxb.blackbox
 
+import android.net.TrafficStats
 import android.view.View
 import com.bxb.blackbox.autofill.AutofillCardFieldRole
 import com.bxb.blackbox.autofill.AutofillHintClassifier
+import com.bxb.blackbox.security.AirgapAudit
+import com.bxb.blackbox.security.AirgapProbeSnapshot
 import com.bxb.blackbox.ui.viewmodel.VaultSessionCoordinator
 import com.bxb.core.vault.VaultSection
 import com.bxb.core.vault.VaultBackupCoordinator
@@ -99,5 +102,44 @@ class AppLayerUnitTests {
         val stats = VaultBackupCoordinator.estimateTransferStats(listOf(card))
         assertEquals(1, stats.itemCount)
         assertTrue(stats.canTransferViaOpticalQr)
+    }
+
+    @Test
+    fun `airgap audit verifies live probe states and hides unsupported traffic stats`() {
+        val clean = AirgapAudit.evaluateSnapshot(
+            AirgapProbeSnapshot(
+                uidTxBytes = 0L,
+                hasInternetPermission = false,
+                allowBackupFlagSet = false,
+                dataExtractionRulesComplete = true
+            )
+        )
+        assertEquals(5, clean.size)
+        assertTrue(clean.all { it.passed })
+
+        val unsupported = AirgapAudit.evaluateSnapshot(
+            AirgapProbeSnapshot(
+                uidTxBytes = TrafficStats.UNSUPPORTED.toLong(),
+                hasInternetPermission = false,
+                allowBackupFlagSet = false,
+                dataExtractionRulesComplete = true
+            )
+        )
+        assertEquals(4, unsupported.size)
+        assertFalse(unsupported.any { it.id == "tx_bytes" })
+
+        val compromised = AirgapAudit.evaluateSnapshot(
+            AirgapProbeSnapshot(
+                uidTxBytes = 128L,
+                hasInternetPermission = true,
+                allowBackupFlagSet = true,
+                dataExtractionRulesComplete = false
+            )
+        )
+        val byId = compromised.associateBy { it.id }
+        assertFalse(byId.getValue("tx_bytes").passed)
+        assertTrue(byId.getValue("tx_bytes").failureReason.orEmpty().contains("128"))
+        assertFalse(byId.getValue("no_internet").passed)
+        assertFalse(byId.getValue("backup_disabled").passed)
     }
 }

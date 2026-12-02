@@ -74,23 +74,29 @@ class VaultRepository(
     val intruderEvents: StateFlow<List<IntruderEvent>> = _intruderEvents.asStateFlow()
 
     suspend fun openRealVault(vmk: ByteArray) = mutex.withLock {
-        closeInternal()
-        val keyCopy = vmk.copyOf()
-        activeVmkCopy = keyCopy
-        val db = BxBDatabase.openEncrypted(context, BxBDatabase.REAL_DB_NAME, keyCopy)
-        activeDb = db
-        upgradeLegacyMigratedItems(db, keyCopy)
-        startObserving(db)
+        withContext(Dispatchers.IO) {
+            closeInternal()
+            val keyCopy = vmk.copyOf()
+            activeVmkCopy = keyCopy
+            val db = BxBDatabase.openEncrypted(context, BxBDatabase.REAL_DB_NAME, keyCopy)
+            activeDb = db
+            upgradeLegacyMigratedItems(db, keyCopy)
+            _itemSummaries.value = mapSummaries(db, db.itemDao().getAllItemsOnce())
+            startObserving(db)
+        }
     }
 
     suspend fun openGhostVault(ghostKey: ByteArray) = mutex.withLock {
-        closeInternal()
-        val keyCopy = ghostKey.copyOf()
-        activeVmkCopy = keyCopy
-        val db = BxBDatabase.openEncrypted(context, BxBDatabase.GHOST_DB_NAME, keyCopy)
-        activeDb = db
-        seedGhostDecoyIfEmpty(db, keyCopy)
-        startObserving(db)
+        withContext(Dispatchers.IO) {
+            closeInternal()
+            val keyCopy = ghostKey.copyOf()
+            activeVmkCopy = keyCopy
+            val db = BxBDatabase.openEncrypted(context, BxBDatabase.GHOST_DB_NAME, keyCopy)
+            activeDb = db
+            seedGhostDecoyIfEmpty(db, keyCopy)
+            _itemSummaries.value = mapSummaries(db, db.itemDao().getAllItemsOnce())
+            startObserving(db)
+        }
     }
 
     fun unlockCardsSection(cardsSectionKey: ByteArray) {
@@ -501,20 +507,20 @@ class VaultRepository(
         val now = System.currentTimeMillis()
         val id1 = db.itemDao().insertItem(
             VaultItemEntity(
-                templateId = "debit_card",
+                templateId = "secure_note",
                 templateVersion = 1,
-                category = VaultGroupCategory.CARDS.name,
-                subsection = "Debit",
-                title = "Old Savings (Expired)",
-                issuer = "Sample Savings Bank",
-                maskedSubtitle = "•••• 1111",
-                tagsJson = "[]",
-                expiryMonthYear = "04/24",
+                category = VaultGroupCategory.NOTES_MEDIA.name,
+                subsection = "Custom",
+                title = "Personal Errands",
+                issuer = "Local Note",
+                maskedSubtitle = "Archived checklist",
+                tagsJson = "[\"notes\"]",
+                expiryMonthYear = null,
                 billingCycleDay = null,
                 helplineNumber = "",
                 favorite = false,
                 perItemBiometricRequired = false,
-                colorToken = "CARD_GRAPHITE",
+                colorToken = "PAPER",
                 sortOrder = 0,
                 lastUsedAt = 0L,
                 createdAt = now,
@@ -523,48 +529,51 @@ class VaultRepository(
                     StoredPayloadEnvelope.serializer(),
                     StoredPayloadEnvelope(
                         tier0And1 = mapOf(
-                            "network" to "VISA",
-                            "number" to "4111111111111111",
-                            "holder" to "CARD HOLDER",
-                            "expiry" to "04/24"
+                            "note_title" to "Personal Errands",
+                            "summary" to "Utility reading & hardware maintenance"
                         ),
                         sealedTier2 = emptyMap()
                     )
                 )
             )
         )
-        val cvvSealed = sealTier2Chars(ghostKey, id1, "cvv", "814".toCharArray())
+        val noteSealed = sealTier2Chars(ghostKey, id1, "secret_body", "Meter check first Friday".toCharArray())
         val updatedEnv = StoredPayloadEnvelope(
             tier0And1 = mapOf(
-                "network" to "VISA",
-                "number" to "4111111111111111",
-                "holder" to "CARD HOLDER",
-                "expiry" to "04/24"
+                "note_title" to "Personal Errands",
+                "summary" to "Utility reading & hardware maintenance"
             ),
-            sealedTier2 = mapOf("cvv" to cvvSealed)
+            sealedTier2 = mapOf("secret_body" to noteSealed)
         )
         db.itemDao().getItemById(id1)?.let { ent ->
             db.itemDao().updateItem(ent.copy(payloadBlobJson = json.encodeToString(StoredPayloadEnvelope.serializer(), updatedEnv)))
         }
         db.itemDao().upsertSearchDoc(
-            VaultItemSearchEntity(id1, "Old Savings (Expired)", "Sample Savings Bank", "Debit Card", "", "04/24")
+            VaultItemSearchEntity(id1, "Personal Errands", "Local Note", "Secure Note", "notes", "")
         )
+    }
+
+    private suspend fun mapSummaries(
+        db: BxBDatabase,
+        entities: List<VaultItemEntity>
+    ): List<VaultItemSummary> {
+        val allAtts = db.attachmentDao().getAllOnce()
+        val attGrouped = allAtts.groupBy { it.itemId }
+        return entities.map { e ->
+            val atts = attGrouped[e.id].orEmpty()
+            e.toSummary(
+                templateName = findTemplate(e.templateId)?.name ?: e.templateId,
+                attachmentCount = atts.size,
+                totalAttachmentBytes = atts.sumOf { it.byteSize }
+            )
+        }
     }
 
     private fun startObserving(db: BxBDatabase) {
         itemCollectJob?.cancel()
         itemCollectJob = scope.launch {
             db.itemDao().observeAllItems().collect { entities ->
-                val allAtts = db.attachmentDao().getAllOnce()
-                val attGrouped = allAtts.groupBy { it.itemId }
-                _itemSummaries.value = entities.map { e ->
-                    val atts = attGrouped[e.id].orEmpty()
-                    e.toSummary(
-                        templateName = findTemplate(e.templateId)?.name ?: e.templateId,
-                        attachmentCount = atts.size,
-                        totalAttachmentBytes = atts.sumOf { it.byteSize }
-                    )
-                }
+                _itemSummaries.value = mapSummaries(db, entities)
             }
         }
 

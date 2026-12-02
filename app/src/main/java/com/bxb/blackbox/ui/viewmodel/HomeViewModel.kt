@@ -39,13 +39,12 @@ data class HomeUiState(
     val expiringCount: Int = 0,
     val showTransferBanner: Boolean = false,
     val daysSinceLastTransfer: Int = 0,
-    val templates: List<ItemTemplate> = emptyList(),
-    val supportSheetVisible: Boolean = false
+    val templates: List<ItemTemplate> = emptyList()
 )
 
 /**
- * Focused Home & Section ViewModel backing the 10-Section Archival Paper Vault Home,
- * strict Cards-only lock indicator, 30-day transfer nudge, and Tier-0 + OCR search.
+ * Focused Home & Section ViewModel backing the Archival Paper Vault Home,
+ * strict Cards-only lock indicator, transfer reminder, and Tier-0 + OCR search.
  */
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -53,7 +52,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val session get() = container.sessionCoordinator
 
     private val searchQuery = MutableStateFlow("")
-    private val supportSheetVisible = MutableStateFlow(false)
 
     val billingState: StateFlow<BillingUiState> get() = container.distributionBridge.billingState
     val mdmPolicy: StateFlow<MdmPolicy> get() = container.distributionBridge.mdmPolicy
@@ -69,8 +67,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         container.vaultRepository.templates,
         searchQuery,
         matchingFtsIds,
-        session.state,
-        supportSheetVisible
+        session.state
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val allItems = values[0] as List<VaultItemSummary>
@@ -80,7 +77,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         @Suppress("UNCHECKED_CAST")
         val ftsMatchIds = values[3] as Set<Long>?
         val sessionState = values[4] as SessionUiState
-        val showSupport = values[5] as Boolean
 
         val bySection = allItems.groupBy { VaultSection.resolveSection(it) }
         val tiles = VaultSection.entries.map { sec ->
@@ -126,8 +122,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             expiringCount = allItems.count { VaultSessionCoordinator.isMonthYearExpiringOrExpired(it.expiryMonthYear) },
             showTransferBanner = showBanner,
             daysSinceLastTransfer = daysSinceBackup,
-            templates = templates,
-            supportSheetVisible = showSupport
+            templates = templates
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeUiState())
 
@@ -158,13 +153,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         session.dismissBackupReminderBanner()
     }
 
-    fun openSupportSheet() {
+    fun ensureBillingConnected() {
         container.distributionBridge.ensureConnected()
-        supportSheetVisible.update { true }
-    }
-
-    fun closeSupportSheet() {
-        supportSheetVisible.update { false }
     }
 
     fun launchSupportPurchase(activity: Activity, productId: String) {

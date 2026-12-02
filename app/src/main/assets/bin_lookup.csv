@@ -9,7 +9,6 @@ bin,bank_name,network,card_type
 404850,Bank of Baroda,VISA,DEBIT
 409585,Standard Chartered,VISA,CREDIT
 411011,Axis Bank,VISA,DEBIT
-411111,Sample Test Issuer,VISA,CREDIT
 411146,ICICI Bank,VISA,DEBIT
 412800,Citibank,VISA,CREDIT
 412924,HSBC,VISA,CREDIT

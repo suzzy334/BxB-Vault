@@ -27,8 +27,6 @@ enum class StillGlyph {
     PASSKEY,
     DOC_FOLIO,
     LOCK_DETENT,
-    BURN_TIMER,
-    PRIVACY_VEIL,
     SECRET_NOTE,
     EXPORT_KEY,
     PAY_TAP,
@@ -43,7 +41,6 @@ enum class StillGlyph {
     CHECK,
     BACKSPACE,
     FLIP,
-    KEYPAD_HIDE,
     TRANSFER_QR,
     QR_CODE,
     VEHICLE_CAR,
@@ -179,23 +176,6 @@ fun StillIcon(
                 drawLine(tint, p(12f, 14.5f), p(12f, 16.5f), strokeWidth = 1.75f * u, cap = StrokeCap.Round)
             }
 
-            StillGlyph.BURN_TIMER -> {
-                if (filled) drawCircle(activeFill, 7.5f * u, p(12f, 13f))
-                drawCircle(tint, 7.5f * u, p(12f, 13f), style = stroke)
-                drawLine(tint, p(12f, 13f), p(12f, 9f), strokeWidth = 1.75f * u, cap = StrokeCap.Round)
-                drawLine(tint, p(12f, 13f), p(15f, 14.5f), strokeWidth = 1.75f * u, cap = StrokeCap.Round)
-                drawLine(tint, p(9.5f, 3f), p(14.5f, 3f), strokeWidth = 1.75f * u, cap = StrokeCap.Round)
-            }
-
-            StillGlyph.PRIVACY_VEIL -> {
-                if (filled) {
-                    drawRoundRect(activeFill, p(3.5f, 4.5f), Size(17f * u, 15f * u), CornerRadius(2.5f * u))
-                }
-                drawRoundRect(tint, p(3.5f, 4.5f), Size(17f * u, 15f * u), CornerRadius(2.5f * u), style = stroke)
-                drawLine(tint, p(3.5f, 9.5f), p(20.5f, 9.5f), strokeWidth = 1.75f * u)
-                drawLine(tint, p(3.5f, 14.5f), p(20.5f, 14.5f), strokeWidth = 1.75f * u)
-            }
-
             StillGlyph.SECRET_NOTE -> {
                 if (filled) {
                     drawRoundRect(activeFill, p(4.5f, 3.5f), Size(15f * u, 17f * u), CornerRadius(2.5f * u))
@@ -327,16 +307,6 @@ fun StillIcon(
                     lineTo(16.5f * u, 12.5f * u)
                 }
                 drawPath(arrow, tint, style = stroke)
-            }
-
-            StillGlyph.KEYPAD_HIDE -> {
-                drawRoundRect(tint, p(3f, 5f), Size(18f * u, 10f * u), CornerRadius(2f * u), style = stroke)
-                val chev = Path().apply {
-                    moveTo(8.5f * u, 18f * u)
-                    lineTo(12f * u, 21f * u)
-                    lineTo(15.5f * u, 18f * u)
-                }
-                drawPath(chev, tint, style = stroke)
             }
 
             StillGlyph.TRANSFER_QR -> {

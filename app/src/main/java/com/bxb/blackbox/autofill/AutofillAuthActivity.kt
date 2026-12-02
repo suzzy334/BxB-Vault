@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bxb.blackbox.BxBApplication
@@ -50,6 +49,7 @@ import com.bxb.blackbox.ui.still.StillLocalOnlyPill
 import com.bxb.blackbox.ui.still.StillPinDotsRow
 import com.bxb.blackbox.ui.still.StillPrimaryButton
 import com.bxb.blackbox.ui.still.StillSecondaryButton
+import com.bxb.blackbox.ui.still.StillSecretOutlinedField
 import com.bxb.blackbox.ui.still.StillSecureKeypad
 import com.bxb.blackbox.ui.still.StillSurfaceCard
 import com.bxb.core.cards.CardNumberUtils
@@ -325,12 +325,10 @@ class AutofillAuthActivity : AppCompatActivity() {
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        OutlinedTextField(
+                        StillSecretOutlinedField(
                             value = passwordInput,
                             onValueChange = { passwordInput = it },
-                            label = { Text("Vault Password") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
+                            label = "Vault Password",
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (errorMsg != null) {

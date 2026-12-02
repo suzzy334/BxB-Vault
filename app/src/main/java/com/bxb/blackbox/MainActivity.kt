@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.bxb.blackbox.security.VaultSensorManager
+import com.bxb.blackbox.security.WindowSecurityConfigurator
 import com.bxb.blackbox.ui.screens.AddCardScreen
 import com.bxb.blackbox.ui.screens.CardDetailScreen
 import com.bxb.blackbox.ui.screens.CardsPinGateScreen
@@ -108,18 +109,8 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Block screenshots, screen recordings & recent apps previews
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                window.setHideOverlayWindows(true)
-            } catch (_: SecurityException) {
-                window.decorView.filterTouchesWhenObscured = true
-            }
-        }
+        // Enforce FLAG_SECURE and overlay protection (debug flavor allows test/emulator capture helper only)
+        WindowSecurityConfigurator.apply(this, window, intent)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         enableEdgeToEdge()
 
@@ -379,7 +370,6 @@ class MainActivity : AppCompatActivity() {
                                             VaultHomeScreen(
                                                 homeState = homeState,
                                                 sessionState = sessionState,
-                                                billingState = billingState,
                                                 mdmPolicy = mdmPolicy,
                                                 brandTitle = homeViewModel.branding.productName,
                                                 onSearchChange = homeViewModel::setSearchQuery,
@@ -393,9 +383,6 @@ class MainActivity : AppCompatActivity() {
                                                 onDismissTransferBanner = homeViewModel::dismissTransferBanner,
                                                 onLockVault = { sessionCoordinator.lockVault() },
                                                 onLockCardsRoom = { sessionCoordinator.lockCardsSectionOnly() },
-                                                onOpenSupportSheet = homeViewModel::openSupportSheet,
-                                                onCloseSupportSheet = homeViewModel::closeSupportSheet,
-                                                onLaunchSupportPurchase = homeViewModel::launchSupportPurchase,
                                                 onSetAutoLock = transferViewModel::setAutoLockTimeout,
                                                 onSetSensorShield = transferViewModel::setSensorShieldEnabled,
                                                 onSetReminders = transferViewModel::setRemindersEnabled,

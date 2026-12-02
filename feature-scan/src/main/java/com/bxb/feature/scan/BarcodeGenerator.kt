@@ -1,5 +1,6 @@
 package com.bxb.feature.scan
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -7,6 +8,8 @@ import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
+import com.google.zxing.WriterException
+import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 
 /**
@@ -28,23 +31,19 @@ object BarcodeGenerator {
     ): ImageBitmap? = generatePassBarcode(payload, format.zxingFormat)
 
     fun generateQrBitmap(payload: String, sizePx: Int = 640): ImageBitmap? {
-        return runCatching {
+        if (payload.isBlank()) return null
+        return try {
             val hints = mapOf(
-                EncodeHintType.MARGIN to 1,
+                EncodeHintType.MARGIN to 4,
                 EncodeHintType.CHARACTER_SET to "UTF-8"
             )
             val matrix = QRCodeWriter().encode(payload, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
-            val pixels = IntArray(sizePx * sizePx)
-            for (y in 0 until sizePx) {
-                val offset = y * sizePx
-                for (x in 0 until sizePx) {
-                    pixels[offset + x] = if (matrix.get(x, y)) Color.BLACK else Color.WHITE
-                }
-            }
-            val bitmap = createBitmap(sizePx, sizePx)
-            bitmap.setPixels(pixels, 0, sizePx, 0, 0, sizePx, sizePx)
-            bitmap.asImageBitmap()
-        }.getOrNull()
+            renderMatrixNearestNeighbour(matrix, sizePx, sizePx).asImageBitmap()
+        } catch (_: WriterException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
     }
 
     fun generatePassBarcode(
@@ -54,19 +53,39 @@ object BarcodeGenerator {
         heightPx: Int = if (format == BarcodeFormat.CODE_128 || format == BarcodeFormat.PDF_417) 260 else 720
     ): ImageBitmap? {
         if (payload.isBlank()) return null
-        return runCatching {
-            val hints = mapOf(EncodeHintType.MARGIN to 1)
+        return try {
+            val hints = mapOf(
+                EncodeHintType.MARGIN to 4,
+                EncodeHintType.CHARACTER_SET to "UTF-8"
+            )
             val matrix = MultiFormatWriter().encode(payload, format, widthPx, heightPx, hints)
-            val pixels = IntArray(widthPx * heightPx)
-            for (y in 0 until heightPx) {
-                val offset = y * widthPx
-                for (x in 0 until widthPx) {
-                    pixels[offset + x] = if (matrix.get(x, y)) Color.BLACK else Color.WHITE
-                }
+            renderMatrixNearestNeighbour(matrix, widthPx, heightPx).asImageBitmap()
+        } catch (_: WriterException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    private fun renderMatrixNearestNeighbour(
+        matrix: BitMatrix,
+        targetWidth: Int,
+        targetHeight: Int
+    ): Bitmap {
+        val mw = matrix.width.coerceAtLeast(1)
+        val mh = matrix.height.coerceAtLeast(1)
+        val pixels = IntArray(mw * mh)
+        for (y in 0 until mh) {
+            val offset = y * mw
+            for (x in 0 until mw) {
+                pixels[offset + x] = if (matrix.get(x, y)) Color.BLACK else Color.WHITE
             }
-            val bitmap = createBitmap(widthPx, heightPx)
-            bitmap.setPixels(pixels, 0, widthPx, 0, 0, widthPx, heightPx)
-            bitmap.asImageBitmap()
-        }.getOrNull()
+        }
+        val raw = createBitmap(mw, mh)
+        raw.setPixels(pixels, 0, mw, 0, 0, mw, mh)
+        if (mw == targetWidth && mh == targetHeight) return raw
+        val scaled = Bitmap.createScaledBitmap(raw, targetWidth.coerceAtLeast(mw), targetHeight.coerceAtLeast(mh), false)
+        if (scaled !== raw) raw.recycle()
+        return scaled
     }
 }

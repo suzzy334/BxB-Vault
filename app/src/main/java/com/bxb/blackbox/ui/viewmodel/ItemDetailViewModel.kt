@@ -17,6 +17,7 @@ import com.bxb.core.vault.VaultItem
 import com.bxb.feature.scan.BarcodeGenerator
 import com.bxb.feature.scan.PassBarcodeFormat
 import com.bxb.feature.scan.ScannedDocumentOutput
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Base64
 
 data class ItemDetailUiState(
@@ -58,12 +60,7 @@ class ItemDetailViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val item = container.vaultRepository.getItem(itemId)
             val tpl = item?.let { container.vaultRepository.findTemplate(it.templateId) }
-            val barcodePayload = item?.tier0And1Values?.get("barcode_payload").orEmpty()
-                .ifBlank { item?.tier0And1Values?.get("public_address").orEmpty() }
-                .ifBlank { item?.tier0And1Values?.get("pnr").orEmpty() }
-            val passImg = if (barcodePayload.isNotBlank()) {
-                BarcodeGenerator.generatePassBarcode(barcodePayload, PassBarcodeFormat.QR_CODE)
-            } else null
+            val passImg = buildPassBarcode(item, PassBarcodeFormat.QR_CODE)
 
             _uiState.update {
                 it.copy(
@@ -151,11 +148,26 @@ class ItemDetailViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeBarcodeFormat(format: PassBarcodeFormat) {
         val item = _uiState.value.item ?: return
-        val payload = item.tier0And1Values["barcode_payload"].orEmpty()
-            .ifBlank { item.tier0And1Values["public_address"].orEmpty() }
-            .ifBlank { item.tier0And1Values["pnr"].orEmpty() }
-        val img = BarcodeGenerator.generatePassBarcode(payload, format)
-        _uiState.update { it.copy(selectedBarcodeFormat = format, passBarcodeBitmap = img) }
+        _uiState.update { it.copy(selectedBarcodeFormat = format) }
+        viewModelScope.launch {
+            val img = buildPassBarcode(item, format)
+            if (_uiState.value.item?.id == item.id && _uiState.value.selectedBarcodeFormat == format) {
+                _uiState.update { it.copy(passBarcodeBitmap = img) }
+            }
+        }
+    }
+
+    private suspend fun buildPassBarcode(
+        item: VaultItem?,
+        format: PassBarcodeFormat
+    ): ImageBitmap? {
+        val payload = item?.tier0And1Values?.get("barcode_payload").orEmpty()
+            .ifBlank { item?.tier0And1Values?.get("public_address").orEmpty() }
+            .ifBlank { item?.tier0And1Values?.get("pnr").orEmpty() }
+        if (payload.isBlank()) return null
+        return withContext(Dispatchers.Default) {
+            BarcodeGenerator.generatePassBarcode(payload, format)
+        }
     }
 
     fun copyField(label: String, value: String) {

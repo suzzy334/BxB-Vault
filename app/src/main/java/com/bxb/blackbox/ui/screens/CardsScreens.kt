@@ -55,7 +55,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -780,7 +779,7 @@ fun AddCardScreen(
                         OutlinedTextField(
                             value = CardNumberUtils.formatCardNumber(cardNum, editorState.detectedNetwork),
                             onValueChange = { onUpdateField(numberSpec, it) },
-                            placeholder = { Text("4111 1111 1111 1111", style = MonoTabularStyle) },
+                            placeholder = { Text("•••• •••• •••• ••••", style = MonoTabularStyle) },
                             singleLine = true,
                             textStyle = MonoTabularStyle.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -912,16 +911,14 @@ fun AddCardScreen(
                             )
                         }
                         if (cvvSpec != null) {
-                            OutlinedTextField(
+                            com.bxb.blackbox.ui.still.StillSecretOutlinedField(
                                 value = cvv,
                                 onValueChange = {
                                     onFlipCard(true)
                                     onUpdateField(cvvSpec, it)
                                 },
-                                label = { Text("CVV") },
-                                singleLine = true,
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                label = "CVV",
+                                keyboardType = KeyboardType.NumberPassword,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -956,13 +953,11 @@ fun AddCardScreen(
             StillSurfaceCard(padding = 14.dp) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (pinSpec != null) {
-                        OutlinedTextField(
+                        com.bxb.blackbox.ui.still.StillSecretOutlinedField(
                             value = atmPin,
                             onValueChange = { onUpdateField(pinSpec, it) },
-                            label = { Text("ATM PIN (optional · encrypted)") },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            label = "ATM PIN (optional · encrypted)",
+                            keyboardType = KeyboardType.NumberPassword,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

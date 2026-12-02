@@ -258,7 +258,7 @@ private fun InMemoryLosslessImageView(
     var bitmap by remember(attachment.uuid) { mutableStateOf<ImageBitmap?>(null) }
     var loadError by remember(attachment.uuid) { mutableStateOf<String?>(null) }
     var scale by remember { mutableFloatStateOf(1f) }
-    val transformState = rememberTransformableState { zoomChange, _, _ ->
+    val transformState = rememberTransformableState { _, zoomChange, _, _ ->
         scale = (scale * zoomChange).coerceIn(1f, 5f)
     }
 
@@ -742,12 +742,12 @@ private fun formatMmSs(ms: Int): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val min = totalSec / 60
     val sec = totalSec % 60
-    return "%02d:%02d".format(min, sec)
+    return java.lang.String.format(java.util.Locale.US, "%02d:%02d", min, sec)
 }
 
 private fun formatSize(bytes: Long): String = when {
-    bytes >= 1024L * 1024L * 1024L -> "%.2f GB".format(bytes / (1024f * 1024f * 1024f))
-    bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024f * 1024f))
+    bytes >= 1024L * 1024L * 1024L -> java.lang.String.format(java.util.Locale.US, "%.2f GB", bytes / (1024f * 1024f * 1024f))
+    bytes >= 1024L * 1024L -> java.lang.String.format(java.util.Locale.US, "%.1f MB", bytes / (1024f * 1024f))
     bytes >= 1024L -> "${bytes / 1024L} KB"
     else -> "$bytes B"
 }

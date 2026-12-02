@@ -28,29 +28,29 @@ data class BillingUiState(
         fun defaultCatalog(): List<BillingCatalogItem> = listOf(
             BillingCatalogItem(
                 productId = SKU_LIFETIME_PRO,
-                title = "BxB Pro • Lifetime Seal",
-                description = "Voluntary support pack & custom template power tools. All core card, ID, file, and crypto storage stays offline and unlocked.",
+                title = "BxB Supporter Pack",
+                description = "Voluntary contribution supporting offline engineering.",
                 fallbackPrice = "₹199",
                 isConsumableTip = false
             ),
             BillingCatalogItem(
                 productId = SKU_TIP_CHAI,
-                title = "Chai Tip",
-                description = "Optional tip jar support for BxB Labs.",
+                title = "Small Contribution",
+                description = "Optional support for BxB Labs.",
                 fallbackPrice = "₹49",
                 isConsumableTip = true
             ),
             BillingCatalogItem(
                 productId = SKU_TIP_COFFEE,
-                title = "Coffee Tip",
-                description = "Support offline privacy engineering at BxB Labs.",
+                title = "Standard Contribution",
+                description = "Optional support for BxB Labs.",
                 fallbackPrice = "₹149",
                 isConsumableTip = true
             ),
             BillingCatalogItem(
                 productId = SKU_TIP_SUPERFAN,
-                title = "Super Fan Tip",
-                description = "Voluntary patron support for zero-ad software.",
+                title = "Patron Contribution",
+                description = "Optional support for BxB Labs.",
                 fallbackPrice = "₹499",
                 isConsumableTip = true
             )

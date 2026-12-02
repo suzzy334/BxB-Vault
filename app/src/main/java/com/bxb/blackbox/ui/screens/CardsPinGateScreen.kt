@@ -62,11 +62,7 @@ fun CardsPinGateScreen(
     var showAirgapSheet by remember { mutableStateOf(false) }
 
     if (showAirgapSheet) {
-        LocalOnlyVerificationSheet(
-            hasInternetPermission = sessionState.tamperReport.hasInternetPermissionInManifest,
-            hasTamperWarning = sessionState.tamperReport.hasAnyRisk,
-            onDismiss = { showAirgapSheet = false }
-        )
+        LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
     }
 
     val headline = when (uiState.mode) {

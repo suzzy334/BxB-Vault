@@ -29,7 +29,9 @@ class KeystoreManager(private val context: Context) {
         private const val GCM_TAG_BITS = 128
     }
 
-    private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+    private val keyStore: KeyStore by lazy {
+        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
+    }
 
     fun hasStrongBoxSupport(): Boolean {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&

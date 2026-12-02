@@ -243,20 +243,12 @@ private fun SectionTopHeader(
     }
 }
 
-/**
- * Identity sleeve slide-out cards with subtle champagne hologram sheen sweep on portrait badge.
- */
 @Composable
 private fun IdentityList(
     items: List<VaultItemSummary>,
     onOpenItem: (Long) -> Unit
 ) {
     val colors = LocalStillColors.current
-    val holoSweep = remember { Animatable(-0.5f) }
-    LaunchedEffect(items.size) {
-        holoSweep.snapTo(-0.5f)
-        holoSweep.animateTo(1.5f, tween(950, easing = StillMotion.CinematicEase))
-    }
 
     LazyColumn(
         contentPadding = PaddingValues(20.dp),
@@ -285,16 +277,6 @@ private fun IdentityList(
                                 .border(1.dp, colors.borderStrong, RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val hx = size.width * holoSweep.value
-                                drawRect(
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(Color.Transparent, colors.accent.copy(alpha = 0.22f), Color.Transparent),
-                                        start = Offset(hx - 24f, 0f),
-                                        end = Offset(hx + 24f, size.height)
-                                    )
-                                )
-                            }
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Box(
                                     modifier = Modifier

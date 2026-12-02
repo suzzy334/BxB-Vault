@@ -37,6 +37,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
@@ -49,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,17 +63,23 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bxb.blackbox.security.AirgapAudit
+import com.bxb.blackbox.security.AirgapCheckRow
 import com.bxb.core.cards.BinLookupEngine
 import com.bxb.core.cards.CardNetwork
 import com.bxb.core.cards.CardNumberUtils
@@ -596,18 +607,23 @@ fun StillLocalOnlyPill(
 }
 
 /**
- * Top bar Airgap Proof verification sheet matching `airgap_proof_verification_sheet`.
+ * Live-verified Airgap panel (§4.4): exactly the five live checks, no subtitle,
+ * no promotional copy or badge. Any failing check renders in crimson with reason.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalOnlyVerificationSheet(
-    hasInternetPermission: Boolean,
-    hasTamperWarning: Boolean,
-    onOpenAutofillSettings: (() -> Unit)? = null,
-    onOpenVaultShield: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LocalStillColors.current
+    val context = LocalContext.current
+    var rows by remember { mutableStateOf<List<AirgapCheckRow>>(emptyList()) }
+    LaunchedEffect(context) {
+        rows = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            AirgapAudit.runLiveChecks(context)
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.surface
@@ -615,107 +631,136 @@ fun LocalOnlyVerificationSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StillLocalOnlyPill(onClick = {}, riskAlert = hasTamperWarning || hasInternetPermission)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(colors.bgSubtle)
-                        .border(1.dp, colors.border, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = if (hasTamperWarning) "POSTURE WARNING" else "VERIFIED HARDWARE",
-                        color = if (hasTamperWarning) colors.crimson else colors.inkSecondary,
-                        style = MonoTabularStyle,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
             Text(
-                text = "0 bytes sent. Offline by design.",
+                text = "Airgap",
                 color = colors.ink,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold
             )
-            Text(
-                text = "BxB removes network and telemetry permissions from the merged APK. All secrets are encrypted on your device; only you hold the keys.",
-                color = colors.inkSecondary,
-                fontSize = 13.sp,
-                lineHeight = 19.sp
-            )
 
             StillSurfaceCard(backgroundColor = colors.surfaceElevated, padding = 0.dp) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    SpecRow("Internet Permission", if (hasInternetPermission) "DETECTED" else "NONE", !hasInternetPermission)
-                    HorizontalDivider(color = colors.border)
-                    SpecRow("Cloud Sync & Backup", "DISABLED", true)
-                    HorizontalDivider(color = colors.border)
-                    SpecRow("Outbound Network Traffic", "0 BYTES", true)
-                    HorizontalDivider(color = colors.border)
-                    SpecRow("Window Security Flag", "FLAG_SECURE ACTIVE", true)
-                    HorizontalDivider(color = colors.border)
-                    SpecRow("Device Integrity", if (hasTamperWarning) "HOOK / ROOT NOTICE" else "CLEAN", !hasTamperWarning)
-                }
-            }
-
-            if (onOpenAutofillSettings != null || onOpenVaultShield != null) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onOpenAutofillSettings != null) {
-                        StillSecondaryButton(
-                            text = "Android Autofill",
-                            glyph = StillGlyph.PASSKEY,
-                            onClick = onOpenAutofillSettings,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    if (onOpenVaultShield != null) {
-                        StillSecondaryButton(
-                            text = "Security Lock",
-                            glyph = StillGlyph.LOCK_DETENT,
-                            onClick = onOpenVaultShield,
-                            modifier = Modifier.weight(1f)
-                        )
+                    rows.forEachIndexed { idx, row ->
+                        AirgapCheckItemRow(row)
+                        if (idx < rows.lastIndex) {
+                            HorizontalDivider(color = colors.border)
+                        }
                     }
                 }
             }
 
-            StillPrimaryButton(text = "Understood", onClick = onDismiss)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
         }
     }
 }
 
 @Composable
-private fun SpecRow(label: String, value: String, good: Boolean) {
+private fun AirgapCheckItemRow(row: AirgapCheckRow) {
     val colors = LocalStillColors.current
+    val tint = if (row.passed) colors.sage else colors.crimson
+    val rowBg = if (row.passed) Color.Transparent else colors.crimsonSoft
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .background(rowBg)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = row.label,
+                color = if (row.passed) colors.ink else colors.crimson,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (!row.passed && !row.failureReason.isNullOrBlank()) {
+                Text(
+                    text = row.failureReason,
+                    color = colors.crimson,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        Spacer(Modifier.width(10.dp))
+        if (row.passed) {
+            StillIcon(
+                glyph = StillGlyph.CHECK,
+                contentDescription = "Verified",
+                size = 18.dp,
+                tint = tint
+            )
+        } else {
+            Text(
+                text = "FAIL",
+                color = colors.crimson,
+                style = MonoTabularStyle,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+/**
+ * Non-deprecated archival secret input backed by Compose BasicSecureTextField.
+ */
+@Composable
+fun StillSecretOutlinedField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    keyboardType: KeyboardType = KeyboardType.Password,
+    placeholder: String? = null
+) {
+    val colors = LocalStillColors.current
+    val state = rememberTextFieldState(initialText = value)
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { current ->
+            if (current != value) onValueChange(current)
+        }
+    }
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = label,
+            color = colors.inkSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium
+        )
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(5.dp))
-                .background(if (good) colors.sageSoft else colors.crimsonSoft)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(colors.bgSubtle)
+                .border(1.dp, colors.borderStrong, RoundedCornerShape(6.dp))
+                .padding(horizontal = 14.dp, vertical = 14.dp)
         ) {
-            Text(
-                text = value,
-                color = if (good) colors.sage else colors.crimson,
-                style = MonoTabularStyle,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold
+            if (state.text.isEmpty() && !placeholder.isNullOrBlank()) {
+                Text(
+                    text = placeholder,
+                    color = colors.inkTertiary,
+                    fontSize = 14.sp
+                )
+            }
+            BasicSecureTextField(
+                state = state,
+                textStyle = TextStyle(color = colors.ink, fontSize = 15.sp),
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = false,
+                    keyboardType = keyboardType
+                ),
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
