@@ -313,7 +313,7 @@ class ItemDetailViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     },
                     onFailure = {
-                        session.showBanner("Biometric slot invalidated; recover via Vault Password.")
+                        session.showBanner("Biometric slot invalidated; unlock with PIN or Recovery Code.")
                     }
                 )
             } else if (meta.authSecurityMode == AuthSecurityMode.STANDARD) {

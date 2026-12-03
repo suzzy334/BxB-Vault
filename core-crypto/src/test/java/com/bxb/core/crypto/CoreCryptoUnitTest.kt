@@ -163,7 +163,7 @@ class CoreCryptoUnitTest {
     @Test
     fun `Argon2Calibrator steps within 400 to 800 ms bounds safely`() {
         val fastCpuParams = Argon2Calibrator.calibrate { p -> p.iterations * 100L }
-        assertTrue(fastCpuParams.iterations in 4..6)
+        assertTrue(fastCpuParams.iterations in 5..6)
         assertTrue(fastCpuParams.memoryKib >= Argon2Params.DEFAULT_MEMORY_KIB)
 
         val slowCpuParams = Argon2Calibrator.calibrate { p ->
@@ -257,27 +257,67 @@ class CoreCryptoUnitTest {
         assertTrue(chars.all { it == '\u0000' })
     }
 
+    private class InMemorySecurityMetadataStore(
+        var stored: VaultSecurityMetadata = VaultSecurityMetadata()
+    ) : SecurityMetadataStore {
+        override suspend fun loadMetadataResult(): MetadataLoadResult = MetadataLoadResult.Loaded(stored)
+        override suspend fun loadMetadata(): VaultSecurityMetadata = stored
+        override suspend fun saveMetadata(metadata: VaultSecurityMetadata) {
+            stored = metadata
+        }
+        override suspend fun updateMetadata(transform: (VaultSecurityMetadata) -> VaultSecurityMetadata): VaultSecurityMetadata {
+            stored = transform(stored)
+            return stored
+        }
+        override suspend fun wipeAll() {
+            stored = VaultSecurityMetadata()
+        }
+    }
+
+    private class FakeHardwareSecretProvider(
+        var secret: ByteArray? = ByteArray(32) { (it + 0x41).toByte() }
+    ) : HardwareSecretProvider {
+        override suspend fun getOrCreateSecret(): ByteArray {
+            val s = secret ?: ByteArray(32) { (it + 0x41).toByte() }.also { secret = it }
+            return s.copyOf()
+        }
+
+        override suspend fun unwrapExistingSecret(): ByteArray? = secret?.copyOf()
+
+        override suspend fun clearSecret() {
+            secret = null
+        }
+    }
+
+    private fun testKeyGenCipherPair(): Pair<javax.crypto.SecretKey, javax.crypto.Cipher> {
+        val rawKey = AesGcmCipher.generateRandomKey256()
+        val keySpec = javax.crypto.spec.SecretKeySpec(rawKey, "AES")
+        val enc = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        enc.init(javax.crypto.Cipher.ENCRYPT_MODE, keySpec)
+        return keySpec to enc
+    }
+
+    private fun decryptCipher(key: javax.crypto.SecretKey, ivB64: String): javax.crypto.Cipher {
+        val iv = java.util.Base64.getDecoder().decode(ivB64)
+        return javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply {
+            init(javax.crypto.Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, iv))
+        }
+    }
+
     @Test
-    fun `CardsPinManager derives K_cards, unwraps section key, and persists lockout`() {
+    fun `CardsPinManager derives K_cards with S_hw, rejects 4-digit and login-matching PINs, and persists lockout`() {
         var nowMs = 1_000L
         var bootCount = 1
-        var stored = VaultSecurityMetadata()
-        val fakeStore = object : SecurityMetadataStore {
-            override suspend fun loadMetadataResult(): MetadataLoadResult = MetadataLoadResult.Loaded(stored)
-            override suspend fun loadMetadata(): VaultSecurityMetadata = stored
-            override suspend fun saveMetadata(metadata: VaultSecurityMetadata) {
-                stored = metadata
-            }
-            override suspend fun updateMetadata(transform: (VaultSecurityMetadata) -> VaultSecurityMetadata): VaultSecurityMetadata {
-                stored = transform(stored)
-                return stored
-            }
-            override suspend fun wipeAll() {
-                stored = VaultSecurityMetadata()
-            }
-        }
+        val fakeStore = InMemorySecurityMetadataStore(
+            VaultSecurityMetadata(
+                pinVerifierHash = Argon2KeyDeriver(deterministicTestEngine)
+                    .hashSecretForStorage("135791".toCharArray(), Argon2Params(memoryKib = 32_768, iterations = 2, parallelism = 1))
+            )
+        )
+        val fakeHw = FakeHardwareSecretProvider()
         val manager = CardsPinManager(
             metadataStore = fakeStore,
+            hwSecretProvider = fakeHw,
             argon2Engine = deterministicTestEngine,
             elapsedRealtimeMs = { nowMs },
             bootCountProvider = { bootCount }
@@ -286,32 +326,229 @@ class CoreCryptoUnitTest {
 
         kotlinx.coroutines.test.runTest {
             assertFalse(manager.hasPin())
-            val setupKey = manager.setupPin("4829".toCharArray(), vmk)
+
+            // Rejects 4-digit PIN (A10/A17 require 6 digits)
+            var shortRejected = false
+            try {
+                manager.setupPin("4829".toCharArray(), vmk)
+            } catch (_: IllegalArgumentException) {
+                shortRejected = true
+            }
+            assertTrue("Cards PIN under 6 digits must be rejected", shortRejected)
+
+            // Rejects PIN identical to Login PIN
+            var sameAsLoginRejected = false
+            try {
+                manager.setupPin("135791".toCharArray(), vmk)
+            } catch (_: IllegalArgumentException) {
+                sameAsLoginRejected = true
+            }
+            assertTrue("Cards PIN equal to Login PIN must be rejected", sameAsLoginRejected)
+
+            val setupKey = manager.setupPin("482913".toCharArray(), vmk)
             assertEquals(32, setupKey.size)
             assertTrue(manager.hasPin())
 
-            // Valid PIN unwraps identical CardsSectionMasterKey
-            val ok = manager.verifyPin("4829".toCharArray(), vmk)
+            // Valid 6-digit PIN unwraps identical CardsSectionMasterKey
+            val ok = manager.verifyPin("482913".toCharArray(), vmk)
             assertTrue(ok is CardsPinUnlockOutcome.Unlocked)
             assertArrayEquals(setupKey, (ok as CardsPinUnlockOutcome.Unlocked).cardsSectionKey)
 
+            // Different S_hw (offline DB extraction off-device) cannot unwrap K_cards
+            val savedSecret = fakeHw.secret!!.copyOf()
+            fakeHw.secret = ByteArray(32) { 0x7E }
+            var wrongHwFailed = false
+            try {
+                manager.verifyPin("482913".toCharArray(), vmk)
+            } catch (_: javax.crypto.AEADBadTagException) {
+                wrongHwFailed = true
+            }
+            assertTrue("Extracted vault without phone S_hw must fail K_cards unwrap", wrongHwFailed)
+            fakeHw.secret = savedSecret
+
             // 1st, 2nd, 3rd invalid PIN triggers 30s monotonic lockout
-            val f1 = manager.verifyPin("0000".toCharArray(), vmk)
-            val f2 = manager.verifyPin("1111".toCharArray(), vmk)
-            val f3 = manager.verifyPin("2222".toCharArray(), vmk)
+            val f1 = manager.verifyPin("000000".toCharArray(), vmk)
+            val f2 = manager.verifyPin("111111".toCharArray(), vmk)
+            val f3 = manager.verifyPin("222222".toCharArray(), vmk)
             assertTrue(f1 is CardsPinUnlockOutcome.InvalidPin && f1.lockoutSeconds == 0L)
             assertTrue(f2 is CardsPinUnlockOutcome.InvalidPin && f2.lockoutSeconds == 0L)
             assertTrue(f3 is CardsPinUnlockOutcome.InvalidPin && f3.lockoutSeconds == 30L)
 
-            // Correct PIN is still blocked during lockout
-            val blocked = manager.verifyPin("4829".toCharArray(), vmk)
+            val blocked = manager.verifyPin("482913".toCharArray(), vmk)
             assertTrue(blocked is CardsPinUnlockOutcome.LockedOut)
 
-            // Advancing clock past 30s clears lockout cleanly
             nowMs += 31_000L
-            val recovered = manager.verifyPin("4829".toCharArray(), vmk)
+            val recovered = manager.verifyPin("482913".toCharArray(), vmk)
             assertTrue(recovered is CardsPinUnlockOutcome.Unlocked)
             assertArrayEquals(setupKey, (recovered as CardsPinUnlockOutcome.Unlocked).cardsSectionKey)
+        }
+    }
+
+    @Test
+    fun `A17 Fast mode wraps Slots P, B, R with S_hw, survives bio invalidation via PIN, and enforces lockout`() {
+        var nowMs = 5_000L
+        var bootCount = 2
+        val store = InMemorySecurityMetadataStore()
+        val hw = FakeHardwareSecretProvider()
+        val deriver = Argon2KeyDeriver(deterministicTestEngine)
+        val repo = VaultSecurityRepository(
+            context = null,
+            keystoreManager = KeystoreManager(null),
+            preferencesStore = store,
+            argon2 = deriver,
+            hwSecretProvider = hw,
+            elapsedRealtimeMs = { nowMs },
+            bootCountProvider = { bootCount }
+        )
+
+        kotlinx.coroutines.test.runTest {
+            val (bioKey, bioEncCipher) = testKeyGenCipherPair()
+            val vmk = repo.setupVaultWithPin(
+                pin = "246813".toCharArray(),
+                securityMode = AuthSecurityMode.STANDARD,
+                biometricEncryptCipher = bioEncCipher,
+                recoveryCode = "ABCD-EFGH-JKLM-NPQR".toCharArray(),
+                calibrateKdf = false
+            )
+
+            // Slot P unlocks VMK
+            val pinUnlock = repo.unlockWithPin("246813".toCharArray())
+            assertTrue(pinUnlock is PinUnlockResult.UnlockedReal)
+            assertArrayEquals(vmk, (pinUnlock as PinUnlockResult.UnlockedReal).vaultMasterKey)
+
+            // Slot B unlocks VMK directly in Fast mode
+            val bioDec = decryptCipher(bioKey, store.loadMetadata().biometricSlotIvB64!!)
+            val bioUnlock = repo.unwrapBiometricSlot(bioDec)
+            assertTrue(bioUnlock is BiometricUnlockResult.UnlockedReal)
+            assertArrayEquals(vmk, (bioUnlock as BiometricUnlockResult.UnlockedReal).vaultMasterKey)
+
+            // Biometric invalidation refuses Slot B while Slot P PIN still unlocks VMK
+            val (_, rogueBioEnc) = testKeyGenCipherPair()
+            val rogueKeySpec = javax.crypto.spec.SecretKeySpec(ByteArray(32) { 0x55 }, "AES")
+            val rogueDec = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(
+                    javax.crypto.Cipher.DECRYPT_MODE,
+                    rogueKeySpec,
+                    javax.crypto.spec.GCMParameterSpec(128, java.util.Base64.getDecoder().decode(store.loadMetadata().biometricSlotIvB64!!))
+                )
+            }
+            val invalidated = repo.unwrapBiometricSlot(rogueDec)
+            assertTrue(invalidated is BiometricUnlockResult.BiometricInvalidated)
+            assertTrue(store.loadMetadata().biometricInvalidated)
+
+            val pinAfterInvalidation = repo.unlockWithPin("246813".toCharArray())
+            assertTrue(pinAfterInvalidation is PinUnlockResult.UnlockedReal)
+            assertArrayEquals(vmk, (pinAfterInvalidation as PinUnlockResult.UnlockedReal).vaultMasterKey)
+
+            // Re-enable Slot B in Fast mode restores biometric unlock
+            repo.reenableFastBiometricSlot(vmk, rogueBioEnc)
+            assertFalse(store.loadMetadata().biometricInvalidated)
+            assertTrue(store.loadMetadata().biometricEnabled)
+
+            // Slot R unwraps VMK cleanly
+            val recUnlock = repo.recoverVmkWithRecoveryCode("ABCD-EFGH-JKLM-NPQR".toCharArray())
+            assertTrue(recUnlock is RecoveryUnlockResult.UnlockedReal)
+            assertArrayEquals(vmk, (recUnlock as RecoveryUnlockResult.UnlockedReal).vaultMasterKey)
+
+            // Missing S_hw rejects Slot P cleanly
+            val backupHw = hw.secret!!.copyOf()
+            hw.secret = null
+            assertTrue(repo.unlockWithPin("246813".toCharArray()) is PinUnlockResult.HardwareSecretUnavailable)
+            hw.secret = backupHw
+
+            // Lockout: 30s after 5 wrong PINs, 300s after 8 wrong PINs across reboots
+            repeat(4) {
+                val r = repo.unlockWithPin("000000".toCharArray())
+                assertTrue(r is PinUnlockResult.Failed && r.lockoutSeconds == 0L)
+            }
+            val fail5 = repo.unlockWithPin("000000".toCharArray())
+            assertTrue(fail5 is PinUnlockResult.Failed && fail5.lockoutSeconds == 30L)
+            bootCount++
+            nowMs = 1_000L // monotonic clock reset after reboot
+            assertTrue(repo.unlockWithPin("246813".toCharArray()) is PinUnlockResult.LockedOut)
+
+            nowMs += 31_000L
+            assertTrue(repo.unlockWithPin("246813".toCharArray()) is PinUnlockResult.UnlockedReal)
+            // Failures reset on success, 8 fresh failures reach 300s cooldown
+            repeat(7) {
+                if (repo.currentLockoutRemainingSeconds() > 0) nowMs += 31_000L
+                repo.unlockWithPin("000000".toCharArray())
+            }
+            if (repo.currentLockoutRemainingSeconds() > 0) nowMs += 31_000L
+            val fail8 = repo.unlockWithPin("000000".toCharArray())
+            assertTrue(fail8 is PinUnlockResult.Failed && fail8.lockoutSeconds == 300L)
+        }
+    }
+
+    @Test
+    fun `A17 Strict mode requires both PIN and Biometric, supports Ghost PIN and legacy password migration`() {
+        var nowMs = 2_000L
+        val store = InMemorySecurityMetadataStore()
+        val hw = FakeHardwareSecretProvider()
+        val deriver = Argon2KeyDeriver(deterministicTestEngine)
+        val repo = VaultSecurityRepository(
+            context = null,
+            keystoreManager = KeystoreManager(null),
+            preferencesStore = store,
+            argon2 = deriver,
+            hwSecretProvider = hw,
+            elapsedRealtimeMs = { nowMs },
+            bootCountProvider = { 1 }
+        )
+
+        kotlinx.coroutines.test.runTest {
+            val (bioKey, bioEncCipher) = testKeyGenCipherPair()
+            val vmk = repo.setupVaultWithPin(
+                pin = "975310".toCharArray(),
+                securityMode = AuthSecurityMode.MAXIMUM,
+                biometricEncryptCipher = bioEncCipher,
+                recoveryCode = "WXYZ-2345-6789-ABCD".toCharArray(),
+                calibrateKdf = false
+            )
+
+            // PIN alone or Biometric alone cannot unwrap VMK in Strict mode
+            assertTrue(repo.unlockWithPin("975310".toCharArray()) is PinUnlockResult.NeedBiometricSecondFactor)
+            val bioStep = repo.unwrapBiometricSlot(decryptCipher(bioKey, store.loadMetadata().biometricSlotIvB64!!))
+            assertTrue(bioStep is BiometricUnlockResult.NeedPinSecondFactor)
+            val bioSecret = (bioStep as BiometricUnlockResult.NeedPinSecondFactor).bioFactorSecret
+
+            val combinedUnlock = repo.unlockWithPin("975310".toCharArray(), bioSecret)
+            assertTrue(combinedUnlock is PinUnlockResult.UnlockedReal)
+            assertArrayEquals(vmk, (combinedUnlock as PinUnlockResult.UnlockedReal).vaultMasterKey)
+
+            // 6-digit Ghost vault PIN opens isolated Ghost DB key cleanly
+            repo.configureGhostVault("654321".toCharArray())
+            val ghostRes = repo.unlockWithPin("654321".toCharArray())
+            assertTrue(ghostRes is PinUnlockResult.UnlockedGhost)
+            assertFalse((ghostRes as PinUnlockResult.UnlockedGhost).ghostVaultKey.contentEquals(vmk))
+
+            // Legacy v2 password vault migration unwraps VMK cleanly and upgrades to v3 Slot P/B
+            val legacySalt = deriver.generateSalt(16)
+            val legacyParams = Argon2Params(32_768, 2, 1)
+            val legacyKek = deriver.deriveKey256("LegacyPass#99".toCharArray(), legacySalt, legacyParams)
+            val legacySealed = AesGcmCipher.encrypt(legacyKek, vmk, "bxb.std.v2".toByteArray())
+            store.saveMetadata(
+                VaultSecurityMetadata(
+                    schemaVersion = 2,
+                    isOnboarded = true,
+                    authSecurityMode = AuthSecurityMode.STANDARD,
+                    argon2Params = legacyParams,
+                    gate1PinHash = deriver.hashSecretForStorage("111222".toCharArray(), legacyParams),
+                    gate2SaltB64 = java.util.Base64.getEncoder().encodeToString(legacySalt),
+                    gate2SlotIvB64 = java.util.Base64.getEncoder().encodeToString(legacySealed.iv),
+                    gate2SlotCipherB64 = java.util.Base64.getEncoder().encodeToString(legacySealed.ciphertext),
+                    pinVerifierHash = null
+                )
+            )
+            val unwrappedLegacyVmk = repo.unwrapLegacyPasswordVmk("LegacyPass#99".toCharArray())
+            assertTrue(unwrappedLegacyVmk != null && unwrappedLegacyVmk.contentEquals(vmk))
+            val (_, newBioEnc) = testKeyGenCipherPair()
+            repo.updatePinAndBiometricSlots(unwrappedLegacyVmk!!, "314159".toCharArray(), AuthSecurityMode.STANDARD, newBioEnc)
+            assertEquals(3, store.loadMetadata().schemaVersion)
+            assertEquals(null, store.loadMetadata().gate2SlotCipherB64)
+            val v3Unlock = repo.unlockWithPin("314159".toCharArray())
+            assertTrue(v3Unlock is PinUnlockResult.UnlockedReal)
+            assertArrayEquals(vmk, (v3Unlock as PinUnlockResult.UnlockedReal).vaultMasterKey)
         }
     }
 

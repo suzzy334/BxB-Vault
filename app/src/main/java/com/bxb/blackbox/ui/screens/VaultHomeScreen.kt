@@ -2,6 +2,13 @@ package com.bxb.blackbox.ui.screens
 
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.fragment.app.FragmentActivity
+import com.bxb.core.crypto.AuthSecurityMode
+import com.bxb.core.crypto.BiometricHardwareStatus
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -115,12 +122,16 @@ fun VaultHomeScreen(
     onSetAutoLock: (AutoLockTimeout) -> Unit,
     onSetSensorShield: (Boolean) -> Unit,
     onSetReminders: (Boolean) -> Unit,
+    onReenableBiometric: (FragmentActivity, CharArray?) -> Unit = { _, _ -> },
     onWipeVaultPermanently: () -> Unit
 ) {
     val colors = LocalStillColors.current
     val context = LocalContext.current
+    val activity = LocalActivity.current as? FragmentActivity
     var showAirgapSheet by remember { mutableStateOf(false) }
     var showVaultShieldSheet by remember { mutableStateOf(false) }
+    var showStrictReenrollPinDialog by remember { mutableStateOf(false) }
+    var strictPinInput by remember { mutableStateOf("") }
 
     fun openSystemAutofillSettings() {
         runCatching {
@@ -134,6 +145,40 @@ fun VaultHomeScreen(
 
     if (showAirgapSheet) {
         LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
+    }
+
+    if (showStrictReenrollPinDialog && activity != null) {
+        AlertDialog(
+            onDismissRequest = { showStrictReenrollPinDialog = false; strictPinInput = "" },
+            containerColor = colors.surface,
+            title = { Text("Confirm 6-Digit PIN", color = colors.ink, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = strictPinInput,
+                    onValueChange = { s -> strictPinInput = s.filter { it.isDigit() }.take(6) },
+                    label = { Text("Current 6-digit Login PIN") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = strictPinInput.length == 6,
+                    onClick = {
+                        val chars = strictPinInput.toCharArray()
+                        strictPinInput = ""
+                        showStrictReenrollPinDialog = false
+                        onReenableBiometric(activity, chars)
+                    }
+                ) {
+                    Text("Continue", color = colors.accentText, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStrictReenrollPinDialog = false; strictPinInput = "" }) {
+                    Text("Cancel", color = colors.inkSecondary)
+                }
+            }
+        )
     }
 
     if (showVaultShieldSheet) {
@@ -263,6 +308,24 @@ fun VaultHomeScreen(
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                if (activity != null && sessionState.biometricStatus == BiometricHardwareStatus.Ready &&
+                    (sessionState.biometricInvalidated || !sessionState.biometricEnabled)
+                ) {
+                    StillSecondaryButton(
+                        text = if (sessionState.biometricInvalidated) "Re-seal Biometric Key" else "Enable Biometric Unlock",
+                        glyph = StillGlyph.BIOMETRIC,
+                        onClick = {
+                            showVaultShieldSheet = false
+                            if (sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM) {
+                                showStrictReenrollPinDialog = true
+                            } else {
+                                onReenableBiometric(activity, null)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
 
                 StillGraduatedFrictionButton(
                     idleLabel = "Hold 0.85s to Permanently Erase Vault",

@@ -6,7 +6,7 @@ import kotlin.math.min
 
 /**
  * RFC 5869 HKDF-SHA256 for domain-separated Tier 2 field subkeys, attachment file keys,
- * and composite Maximum-mode key derivation.
+ * hardware-bound PIN key slots (A17), and Cards section keys (A10/A17).
  */
 object HkdfSha256 {
 
@@ -60,35 +60,57 @@ object HkdfSha256 {
         }
     }
 
-    /**
-     * Combines password-derived KEK_pw and hardware-bound KEK_hw factor secret into
-     * a single 256-bit Composite KEK required in Maximum Security Mode.
-     */
-    fun combineDualFactors(
-        kekPw: ByteArray,
-        hwSecret: ByteArray,
-        salt: ByteArray
+    private fun combineAndDerive(
+        info: String,
+        salt: ByteArray,
+        vararg parts: ByteArray
     ): ByteArray {
-        val combined = ByteArray(kekPw.size + hwSecret.size)
+        val totalLen = parts.sumOf { it.size }
+        val combined = ByteArray(totalLen)
+        var offset = 0
+        for (part in parts) {
+            System.arraycopy(part, 0, combined, offset, part.size)
+            offset += part.size
+        }
         return try {
-            System.arraycopy(kekPw, 0, combined, 0, kekPw.size)
-            System.arraycopy(hwSecret, 0, combined, kekPw.size, hwSecret.size)
             deriveKey(
                 ikm = combined,
                 salt = salt,
-                info = "bxb.maximum.composite.kek.v1",
-                lengthBytes = 32
+                info = info,
+                lengthBytes = HASH_LEN
             )
         } finally {
             SensitiveBuffer.wipe(combined)
         }
     }
 
+    /** Legacy v2 dual-factor composite helper kept for legacy vault migration. */
+    fun combineDualFactors(
+        kekPw: ByteArray,
+        hwSecret: ByteArray,
+        salt: ByteArray
+    ): ByteArray = combineAndDerive("bxb.maximum.composite.kek.v1", salt, kekPw, hwSecret)
+
+    /** A17 Slot P (Fast mode): K_pin = HKDF-SHA256(Argon2id(PIN, salt) || S_hw). */
+    fun derivePinSlotKey(
+        pinSecret: ByteArray,
+        hwSecret: ByteArray,
+        salt: ByteArray
+    ): ByteArray = combineAndDerive("bxb.slot.pin.v3", salt, pinSecret, hwSecret)
+
+    /** A17 Slot P (Strict mode): binds Argon2id(PIN), Keystore S_hw, and BIOMETRIC_STRONG secret. */
+    fun deriveStrictPinSlotKey(
+        pinSecret: ByteArray,
+        hwSecret: ByteArray,
+        bioFactorSecret: ByteArray,
+        salt: ByteArray
+    ): ByteArray = combineAndDerive("bxb.slot.pin.strict.v3", salt, pinSecret, hwSecret, bioFactorSecret)
+
     fun deriveTier2FieldKey(vmk: ByteArray, fieldContext: String): ByteArray {
         return deriveKey(
             ikm = vmk,
             info = "bxb.tier2.field.v1|$fieldContext",
-            lengthBytes = 32
+            lengthBytes = HASH_LEN
         )
     }
 
@@ -96,26 +118,22 @@ object HkdfSha256 {
         return deriveKey(
             ikm = vmk,
             info = "bxb.attachment.wrap.v1|$attachmentUuid",
-            lengthBytes = 32
+            lengthBytes = HASH_LEN
         )
     }
 
     /**
-     * Derives a Cards-section subkey by combining the VMK with the Argon2id hash
-     * of the user's 4-digit Cards PIN via HKDF-SHA256.
+     * A10 + A17 Cards-section key: combines VMK, Argon2id(6-digit Cards PIN), and hardware S_hw.
      */
-    fun deriveCardsSectionKey(vmk: ByteArray, cardsPinHash: ByteArray): ByteArray {
-        val combined = ByteArray(vmk.size + cardsPinHash.size)
-        try {
-            System.arraycopy(vmk, 0, combined, 0, vmk.size)
-            System.arraycopy(cardsPinHash, 0, combined, vmk.size, cardsPinHash.size)
-            return deriveKey(
-                ikm = combined,
-                info = "bxb.cards.section.pin.v1",
-                lengthBytes = 32
-            )
-        } finally {
-            SensitiveBuffer.wipe(combined)
-        }
-    }
+    fun deriveCardsSectionKey(
+        vmk: ByteArray,
+        cardsPinSecret: ByteArray,
+        hwSecret: ByteArray
+    ): ByteArray = combineAndDerive("bxb.cards.section.pin.v2", ByteArray(0), vmk, cardsPinSecret, hwSecret)
+
+    /** Legacy v1 Cards-section key helper strictly for 4->6-digit legacy upgrade. */
+    fun deriveLegacyCardsSectionKey(
+        vmk: ByteArray,
+        cardsPinSecret: ByteArray
+    ): ByteArray = combineAndDerive("bxb.cards.section.pin.v1", ByteArray(0), vmk, cardsPinSecret)
 }

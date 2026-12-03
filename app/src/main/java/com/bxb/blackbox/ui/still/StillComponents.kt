@@ -4,6 +4,7 @@ import android.view.MotionEvent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -56,8 +57,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -220,7 +228,130 @@ fun StillStaggeredEntrance(
 }
 
 /**
- * Tactile 3dp extruded plate primary button with spring rebound and single-line overflow safety.
+ * A19 NeoPOP-inspired tactile "plunk" modifier (70 ms sink 2.dp, 220 ms EaseStill release, no ripple).
+ * Supports both pointer press gestures and semantic accessibility/test clicks with zero per-frame recomposition.
+ */
+fun Modifier.plunk(
+    enabled: Boolean = true,
+    cornerRadius: Dp = 10.dp,
+    edgeColor: Color? = null,
+    externalSink: Animatable<Float, AnimationVector1D>? = null,
+    onClick: () -> Unit
+): Modifier = composed {
+    val sink = externalSink ?: remember { Animatable(0f) }
+    val reduceMotion = LocalReduceMotion.current
+    val haptics = rememberStillHaptics()
+    val scope = rememberCoroutineScopeCompat()
+
+    this
+        .drawBehind {
+            if (enabled && edgeColor != null) {
+                val radiusPx = cornerRadius.toPx()
+                val baseDrop = 3.dp.toPx()
+                drawRoundRect(
+                    color = edgeColor,
+                    topLeft = Offset(0f, baseDrop),
+                    size = Size(size.width, (size.height - baseDrop).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius(radiusPx, radiusPx)
+                )
+            }
+        }
+        .graphicsLayer {
+            translationY = if (enabled && !reduceMotion) sink.value * 2.dp.toPx() else 0f
+        }
+        .pointerInput(enabled, reduceMotion, onClick) {
+            if (!enabled) return@pointerInput
+            detectTapGestures(
+                onPress = {
+                    if (!reduceMotion) {
+                        scope.launch {
+                            sink.animateTo(1f, tween(StillMotion.PRESS_MS, easing = StillMotion.EaseStill))
+                        }
+                    }
+                    haptics.tick()
+                    tryAwaitRelease()
+                    if (!reduceMotion) {
+                        scope.launch {
+                            sink.animateTo(0f, tween(StillMotion.RELEASE_MS, easing = StillMotion.EaseStill))
+                        }
+                    }
+                },
+                onTap = { onClick() }
+            )
+        }
+        .semantics {
+            role = Role.Button
+            if (enabled) {
+                onClick(action = {
+                    onClick()
+                    true
+                })
+            }
+        }
+}
+
+@Composable
+private fun rememberCoroutineScopeCompat() = androidx.compose.runtime.rememberCoroutineScope()
+
+@Composable
+private fun PlunkPlateContainer(
+    faceHeight: Dp,
+    cornerRadius: Dp,
+    faceColor: Color,
+    edgeColor: Color,
+    borderColor: Color,
+    enabled: Boolean,
+    expandWidth: Boolean,
+    horizontalPadding: Dp,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val sink = remember { Animatable(0f) }
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val totalHeight = faceHeight + 3.dp
+    val widthMod = if (expandWidth) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max)
+
+    Box(
+        modifier = modifier
+            .then(widthMod)
+            .height(totalHeight)
+            .drawBehind {
+                if (enabled) {
+                    val radiusPx = cornerRadius.toPx()
+                    val lipPx = 3.dp.toPx()
+                    drawRoundRect(
+                        color = edgeColor,
+                        topLeft = Offset(0f, lipPx),
+                        size = Size(size.width, (size.height - lipPx).coerceAtLeast(0f)),
+                        cornerRadius = CornerRadius(radiusPx, radiusPx)
+                    )
+                }
+            }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(faceHeight)
+                .plunk(
+                    enabled = enabled,
+                    cornerRadius = cornerRadius,
+                    edgeColor = null,
+                    externalSink = sink,
+                    onClick = onClick
+                )
+                .clip(shape)
+                .background(faceColor)
+                .border(1.dp, borderColor, shape)
+                .padding(horizontal = horizontalPadding),
+            contentAlignment = Alignment.Center,
+            content = content
+        )
+    }
+}
+
+/**
+ * Tactile 3dp plunk primary button (52dp face, 10dp radius, 70ms sink / 220ms EaseStill release, no ripple).
  */
 @Composable
 fun StillPrimaryButton(
@@ -230,89 +361,69 @@ fun StillPrimaryButton(
     enabled: Boolean = true,
     glyph: StillGlyph? = null,
     accentFill: Boolean = false,
+    destructive: Boolean = false,
     expandWidth: Boolean = true
 ) {
     val colors = LocalStillColors.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-
-    val offsetY by animateDpAsState(
-        targetValue = if (pressed && enabled) 2.dp else 0.dp,
-        animationSpec = if (pressed) tween(StillMotion.PRESS_MS, easing = StillMotion.Easing) else StillMotion.tactileSpring(),
-        label = "extrudePrimaryOffset"
-    )
-
     val faceColor = when {
         !enabled -> colors.bgSubtle
+        destructive -> colors.crimsonSoft
         accentFill -> colors.accent
         else -> colors.ink
     }
     val edgeColor = when {
         !enabled -> colors.borderStrong
-        accentFill -> Color(0xFF7D441B)
+        destructive -> Color(0xFF8C2424)
+        accentFill -> Color(0xFF6E3A15)
         else -> Color(0xFF070809)
     }
     val borderCol = when {
         !enabled -> colors.border
+        destructive -> colors.crimson
         accentFill -> Color(0xFF945326)
         else -> Color(0xFF16171A)
     }
     val fg = when {
         !enabled -> colors.inkTertiary
+        destructive -> colors.crimson
         accentFill -> colors.accentInk
         else -> Color.White
     }
-    val shape = remember { RoundedCornerShape(12.dp) }
-    val widthMod = if (expandWidth) Modifier.fillMaxWidth() else Modifier.width(IntrinsicSize.Max)
 
-    Box(modifier = modifier.then(widthMod).height(51.dp)) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(top = 3.dp)
-                .clip(shape)
-                .background(edgeColor)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .offset { IntOffset(0, offsetY.roundToPx()) }
-                .clip(shape)
-                .background(faceColor)
-                .border(1.dp, borderCol, shape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick
-                )
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center
+    PlunkPlateContainer(
+        faceHeight = 52.dp,
+        cornerRadius = 10.dp,
+        faceColor = faceColor,
+        edgeColor = edgeColor,
+        borderColor = borderCol,
+        enabled = enabled,
+        expandWidth = expandWidth,
+        horizontalPadding = 16.dp,
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (glyph != null) {
-                    StillIcon(glyph = glyph, contentDescription = null, size = 16.dp, tint = fg)
-                }
-                Text(
-                    text = text,
-                    color = fg,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (glyph != null) {
+                StillIcon(glyph = glyph, contentDescription = null, size = 16.dp, tint = fg)
             }
+            Text(
+                text = text,
+                color = fg,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
 
 /**
- * Tactile 3dp extruded white secondary plate button (Intrinsic-width safe so inline Rows never squeeze siblings).
+ * Tactile 3dp plunk secondary paper plate button (>= 48dp touch height, 10dp radius).
  */
 @Composable
 fun StillSecondaryButton(
@@ -323,57 +434,34 @@ fun StillSecondaryButton(
     glyph: StillGlyph? = null
 ) {
     val colors = LocalStillColors.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val offsetY by animateDpAsState(
-        targetValue = if (pressed && enabled) 2.dp else 0.dp,
-        animationSpec = if (pressed) tween(StillMotion.PRESS_MS, easing = StillMotion.Easing) else StillMotion.tactileSpring(),
-        label = "extrudeSecOffset"
-    )
-    val shape = remember { RoundedCornerShape(12.dp) }
-
-    Box(modifier = modifier.width(IntrinsicSize.Max).height(44.dp)) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .padding(top = 3.dp)
-                .clip(shape)
-                .background(colors.borderStrong)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(41.dp)
-                .offset { IntOffset(0, offsetY.roundToPx()) }
-                .clip(shape)
-                .background(if (!enabled) colors.bgSubtle else if (pressed) colors.surfacePressed else colors.surface)
-                .border(1.dp, colors.border, shape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick
-                )
-                .padding(horizontal = 13.dp),
-            contentAlignment = Alignment.Center
+    PlunkPlateContainer(
+        faceHeight = 46.dp,
+        cornerRadius = 10.dp,
+        faceColor = if (!enabled) colors.bgSubtle else colors.surfaceElevated,
+        edgeColor = colors.borderStrong,
+        borderColor = colors.border,
+        enabled = enabled,
+        expandWidth = false,
+        horizontalPadding = 14.dp,
+        modifier = modifier,
+        onClick = onClick
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (glyph != null) {
-                    StillIcon(glyph = glyph, contentDescription = null, size = 15.dp, tint = if (enabled) colors.ink else colors.inkTertiary)
-                }
-                Text(
-                    text = text,
-                    color = if (enabled) colors.ink else colors.inkTertiary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
+            if (glyph != null) {
+                StillIcon(glyph = glyph, contentDescription = null, size = 15.dp, tint = if (enabled) colors.ink else colors.inkTertiary)
             }
+            Text(
+                text = text,
+                color = if (enabled) colors.ink else colors.inkTertiary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -832,6 +920,7 @@ fun StillSecureKeypad(
     onDigit: (Char) -> Unit,
     onBackspace: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     onClearAll: (() -> Unit)? = null,
     onBiometricShortcut: (() -> Unit)? = null
 ) {
@@ -849,10 +938,10 @@ fun StillSecureKeypad(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 row.forEach { d ->
-                    StillKeyCap(modifier = Modifier.weight(1f), onClick = { onDigit(d) }) {
+                    StillKeyCap(modifier = Modifier.weight(1f), enabled = enabled, onClick = { onDigit(d) }) {
                         Text(
                             text = d.toString(),
-                            color = colors.ink,
+                            color = if (enabled) colors.ink else colors.inkTertiary,
                             style = MonoTabularStyle,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold
@@ -868,26 +957,27 @@ fun StillSecureKeypad(
             if (onBiometricShortcut != null || onClearAll != null) {
                 StillKeyCap(
                     modifier = Modifier.weight(1f),
+                    enabled = enabled,
                     accentBorder = onBiometricShortcut != null,
                     onClick = {
                         if (onBiometricShortcut != null) onBiometricShortcut() else onClearAll?.invoke()
                     }
                 ) {
                     if (onBiometricShortcut != null) {
-                        StillIcon(glyph = StillGlyph.BIOMETRIC, contentDescription = "Biometric", size = 20.dp, tint = colors.accent)
+                        StillIcon(glyph = StillGlyph.BIOMETRIC, contentDescription = "Biometric", size = 20.dp, tint = if (enabled) colors.accent else colors.inkTertiary)
                     } else {
-                        Text("CLR", color = colors.inkSecondary, style = MonoTabularStyle, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("CLR", color = if (enabled) colors.inkSecondary else colors.inkTertiary, style = MonoTabularStyle, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             } else {
                 Spacer(modifier = Modifier.weight(1f))
             }
 
-            StillKeyCap(modifier = Modifier.weight(1f), onClick = { onDigit('0') }) {
-                Text("0", color = colors.ink, style = MonoTabularStyle, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            StillKeyCap(modifier = Modifier.weight(1f), enabled = enabled, onClick = { onDigit('0') }) {
+                Text("0", color = if (enabled) colors.ink else colors.inkTertiary, style = MonoTabularStyle, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             }
-            StillKeyCap(modifier = Modifier.weight(1f), onClick = onBackspace) {
-                StillIcon(glyph = StillGlyph.BACKSPACE, contentDescription = "Backspace", size = 20.dp, tint = colors.inkSecondary)
+            StillKeyCap(modifier = Modifier.weight(1f), enabled = enabled, onClick = onBackspace) {
+                StillIcon(glyph = StillGlyph.BACKSPACE, contentDescription = "Backspace", size = 20.dp, tint = if (enabled) colors.inkSecondary else colors.inkTertiary)
             }
         }
     }
@@ -897,89 +987,140 @@ fun StillSecureKeypad(
 private fun StillKeyCap(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     accentBorder: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalStillColors.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val offsetY by animateDpAsState(
-        targetValue = if (pressed) 2.dp else 0.dp,
-        animationSpec = tween(if (pressed) StillMotion.PRESS_MS else StillMotion.RELEASE_MS, easing = StillMotion.Easing),
-        label = "stillKeyOffset"
+    PlunkPlateContainer(
+        faceHeight = 52.dp,
+        cornerRadius = 10.dp,
+        faceColor = if (enabled) colors.surface else colors.bgSubtle,
+        edgeColor = colors.borderStrong,
+        borderColor = if (accentBorder && enabled) colors.accent else colors.border,
+        enabled = enabled,
+        expandWidth = true,
+        horizontalPadding = 4.dp,
+        modifier = modifier,
+        onClick = onClick,
+        content = content
     )
-    val shape = remember { RoundedCornerShape(12.dp) }
-
-    Box(modifier = modifier.height(53.dp)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .offset(y = 3.dp)
-                .clip(shape)
-                .background(colors.borderStrong)
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .offset { IntOffset(0, offsetY.roundToPx()) }
-                .clip(shape)
-                .background(if (pressed) colors.surfacePressed else colors.surface)
-                .border(1.dp, if (accentBorder) colors.accent else colors.border, shape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = onClick
-                ),
-            contentAlignment = Alignment.Center,
-            content = content
-        )
-    }
 }
 
 /**
- * Calm horizontal micro-shake PIN dots row (terracotta #B86B35 filled, #CCC6B9 outlined).
+ * AN-04 PIN dots row:
+ * - Press fill: 120 ms scale 0.6 -> 1.0 (critically damped, graphicsLayer only).
+ * - Wrong PIN: 4 dp horizontal shake (280 ms) + crimson dots + AN-18 error haptic.
+ * - Success: dots turn sage (80 ms) + AN-18 confirm haptic.
  */
 @Composable
 fun StillPinDotsRow(
     length: Int,
     filled: Int,
     errorTrigger: Int,
-    isError: Boolean
+    isError: Boolean,
+    modifier: Modifier = Modifier,
+    isSuccess: Boolean = false
 ) {
     val colors = LocalStillColors.current
+    val reduceMotion = LocalReduceMotion.current
+    val haptics = rememberStillHaptics()
+    val density = LocalDensity.current
     val shakeX = remember { Animatable(0f) }
 
     LaunchedEffect(errorTrigger) {
         if (errorTrigger > 0) {
-            listOf(-14f, 12f, -6f, 0f).forEach { target ->
-                shakeX.animateTo(target, tween(70, easing = StillMotion.Easing))
+            haptics.error()
+            if (!reduceMotion) {
+                val shiftPx = with(density) { 4.dp.toPx() }
+                shakeX.animateTo(shiftPx, tween(70, easing = StillMotion.EaseStill))
+                shakeX.animateTo(-shiftPx, tween(140, easing = StillMotion.EaseStill))
+                shakeX.animateTo(0f, tween(70, easing = StillMotion.EaseStill))
             }
         }
     }
 
+    LaunchedEffect(isSuccess) {
+        if (isSuccess) {
+            haptics.success()
+        }
+    }
+
     Row(
-        modifier = Modifier.graphicsLayer { translationX = shakeX.value },
+        modifier = modifier
+            .graphicsLayer { translationX = shakeX.value },
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         repeat(length) { idx ->
-            val dotColor = when {
+            val activeFill = idx < filled || isSuccess
+            val dotScale = remember(idx) { Animatable(if (activeFill) 1f else 0.85f) }
+
+            LaunchedEffect(activeFill, reduceMotion) {
+                if (activeFill) {
+                    if (reduceMotion) {
+                        dotScale.snapTo(1f)
+                    } else {
+                        dotScale.snapTo(0.6f)
+                        dotScale.animateTo(
+                            1f,
+                            animationSpec = tween(durationMillis = 120, easing = StillMotion.EaseStill)
+                        )
+                    }
+                } else {
+                    dotScale.animateTo(
+                        0.85f,
+                        animationSpec = tween(
+                            durationMillis = if (reduceMotion) StillMotion.REDUCE_MOTION_MS else 120,
+                            easing = StillMotion.EaseStill
+                        )
+                    )
+                }
+            }
+
+            val targetDotColor = when {
+                isSuccess -> colors.sage
                 isError -> colors.crimson
                 idx < filled -> colors.accent
                 else -> Color.Transparent
             }
-            val dotBorder = when {
+            val targetBorderColor = when {
+                isSuccess -> colors.sage
                 isError -> colors.crimson
                 idx < filled -> colors.accent
                 else -> colors.borderStrong
             }
+            val dotColor by animateColorAsState(
+                targetValue = targetDotColor,
+                animationSpec = tween(
+                    durationMillis = when {
+                        isSuccess -> 80
+                        reduceMotion -> StillMotion.REDUCE_MOTION_MS
+                        else -> 120
+                    },
+                    easing = StillMotion.EaseStill
+                ),
+                label = "pinDotColor$idx"
+            )
+            val borderColor by animateColorAsState(
+                targetValue = targetBorderColor,
+                animationSpec = tween(
+                    durationMillis = if (isSuccess) 80 else 120,
+                    easing = StillMotion.EaseStill
+                ),
+                label = "pinDotBorder$idx"
+            )
+
             Box(
                 modifier = Modifier
-                    .size(12.dp)
+                    .size(13.dp)
+                    .graphicsLayer {
+                        val s = dotScale.value
+                        scaleX = s
+                        scaleY = s
+                    }
                     .clip(CircleShape)
                     .background(dotColor)
-                    .border(1.5.dp, dotBorder, CircleShape)
+                    .border(1.5.dp, borderColor, CircleShape)
             )
         }
     }

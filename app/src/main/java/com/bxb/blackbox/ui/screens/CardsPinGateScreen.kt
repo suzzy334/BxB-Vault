@@ -46,7 +46,7 @@ import com.bxb.blackbox.ui.viewmodel.CardsPinUiState
 import com.bxb.blackbox.ui.viewmodel.SessionUiState
 
 /**
- * Prompt A: Dedicated 4-digit Cards-Only Section PIN Gate (Screen #29).
+ * Dedicated 6-digit Cards-Only Section PIN Gate (A10 + A17).
  * Gates entry exclusively to the Cards section while IDs, Tickets, Files, etc. stay one tap away.
  */
 @Composable
@@ -67,8 +67,16 @@ fun CardsPinGateScreen(
 
     val headline = when (uiState.mode) {
         CardsPinGateMode.VERIFY -> "Cards PIN"
-        CardsPinGateMode.CREATE_FIRST -> "Set Cards PIN"
+        CardsPinGateMode.LEGACY_UPGRADE_OLD_4 -> "Upgrade Cards PIN"
+        CardsPinGateMode.CREATE_FIRST -> "Set 6-Digit Cards PIN"
         CardsPinGateMode.CONFIRM_NEW -> "Confirm Cards PIN"
+    }
+
+    val subtitle = when (uiState.mode) {
+        CardsPinGateMode.LEGACY_UPGRADE_OLD_4 -> "Enter your previous 4-digit PIN once to upgrade"
+        CardsPinGateMode.CREATE_FIRST -> "Must differ from your vault login PIN"
+        CardsPinGateMode.CONFIRM_NEW -> "Re-enter 6-digit Cards PIN"
+        CardsPinGateMode.VERIFY -> "Encrypted locally · Hardware bound"
     }
 
     Column(
@@ -87,7 +95,7 @@ fun CardsPinGateScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.surface)
                     .border(1.dp, colors.border, RoundedCornerShape(10.dp))
@@ -104,9 +112,8 @@ fun CardsPinGateScreen(
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Fanned 3 matte jewel-tone mini cards + lock badge
             Box(
                 modifier = Modifier.size(width = 128.dp, height = 74.dp),
                 contentAlignment = Alignment.Center
@@ -163,14 +170,20 @@ fun CardsPinGateScreen(
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold
             )
+            Text(
+                text = subtitle,
+                color = colors.inkSecondary,
+                fontSize = 12.sp
+            )
 
             Spacer(Modifier.height(2.dp))
 
             StillPinDotsRow(
-                length = 4,
+                length = uiState.requiredPinLength,
                 filled = uiState.pinInput.length,
                 errorTrigger = uiState.errorTrigger,
-                isError = uiState.errorMessage != null
+                isError = uiState.errorMessage != null,
+                isSuccess = uiState.pinSuccess
             )
 
             val statusText = when {
@@ -198,10 +211,11 @@ fun CardsPinGateScreen(
             StillSecureKeypad(
                 onDigit = onDigit,
                 onBackspace = onBackspace,
+                enabled = !uiState.isBusy && uiState.lockoutRemainingSeconds == 0L,
                 onClearAll = onClear
             )
             Text(
-                text = "4-DIGIT SECTION PIN · LOCAL ONLY",
+                text = "6-DIGIT SECTION PIN · LOCAL ONLY",
                 color = colors.inkTertiary,
                 style = MonoTabularStyle,
                 fontSize = 10.sp,

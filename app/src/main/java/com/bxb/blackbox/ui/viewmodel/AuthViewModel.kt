@@ -5,11 +5,11 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.bxb.blackbox.BxBApplication
-import com.bxb.core.cards.PassphraseGenerator
 import com.bxb.core.crypto.AuthSecurityMode
 import com.bxb.core.crypto.BiometricHardwareStatus
-import com.bxb.core.crypto.Gate1VerifyResult
-import com.bxb.core.crypto.Gate2UnlockResult
+import com.bxb.core.crypto.BiometricUnlockResult
+import com.bxb.core.crypto.PinUnlockResult
+import com.bxb.core.crypto.RecoveryUnlockResult
 import com.bxb.core.crypto.SensitiveBuffer
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,20 +19,30 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import javax.crypto.Cipher
 
 data class AuthUiState(
     val isBusy: Boolean = false,
-    val gate1PinInput: String = "",
+    val pinInput: String = "",
     val pinErrorTrigger: Int = 0,
+    val pinSuccess: Boolean = false,
     val gateErrorMessage: String? = null,
     val lockoutRemainingSeconds: Long = 0L,
-    val awaitingPasswordAfterBiometric: Boolean = false,
-    val bioInvalidatedRecoveryPrompt: Boolean = false,
+    val lockoutTotalSeconds: Long = 0L,
+    val awaitingBiometricSecondFactor: Boolean = false,
+    val awaitingPinAfterBiometric: Boolean = false,
+    val bioInvalidatedPrompt: Boolean = false,
     val recoveryDialogVisible: Boolean = false,
     val onboardingGeneratedRecoveryCode: String? = null,
     val pendingOnboardingRecoveryAck: Boolean = false
 )
 
+/**
+ * A17 Authentication ViewModel:
+ * - Login is 6-digit PIN or Class 3 Biometric only (Fast = PIN OR Bio; Strict = PIN AND Bio).
+ * - Zero Vault Password field in onboarding or login.
+ * - Legacy one-time migration path preserved for pre-V1 test vaults.
+ */
 class AuthViewModel(app: Application) : AndroidViewModel(app) {
 
     private val container get() = getApplication<BxBApplication>().container
@@ -45,7 +55,8 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
     )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
-    private var pendingHwFactorSecret: ByteArray? = null
+    private var pendingBioFactorSecret: ByteArray? = null
+    private var pendingStrictPinChars: CharArray? = null
     private var pendingSetupVmk: ByteArray? = null
     private var lockoutTimerJob: Job? = null
 
@@ -56,128 +67,280 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun appendGate1Digit(digit: Char) {
-        if (_uiState.value.lockoutRemainingSeconds > 0L || _uiState.value.isBusy) return
-        val next = _uiState.value.gate1PinInput + digit
+    fun appendLoginPinDigit(digit: Char, activity: FragmentActivity? = null) {
+        val st = _uiState.value
+        if (st.lockoutRemainingSeconds > 0L || st.isBusy || st.pinSuccess) return
+        val next = st.pinInput + digit
         if (next.length <= 6) {
-            _uiState.update { it.copy(gate1PinInput = next, gateErrorMessage = null) }
+            _uiState.update { it.copy(pinInput = next, gateErrorMessage = null) }
             if (next.length == 6) {
-                verifyGate1Pin(next)
+                submitLoginPin(next, activity)
             }
         }
     }
 
-    fun backspaceGate1() {
-        if (_uiState.value.isBusy) return
-        val cur = _uiState.value.gate1PinInput
+    fun backspaceLoginPin() {
+        if (_uiState.value.isBusy || _uiState.value.pinSuccess) return
+        val cur = _uiState.value.pinInput
         if (cur.isNotEmpty()) {
-            _uiState.update { it.copy(gate1PinInput = cur.dropLast(1), gateErrorMessage = null) }
+            _uiState.update { it.copy(pinInput = cur.dropLast(1), gateErrorMessage = null) }
         }
     }
 
-    fun clearGate1() {
-        _uiState.update { it.copy(gate1PinInput = "", gateErrorMessage = null) }
+    fun clearLoginPin() {
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(pinInput = "", gateErrorMessage = null) }
     }
 
-    private fun verifyGate1Pin(pinStr: String) {
+    private fun submitLoginPin(pinStr: String, activity: FragmentActivity?) {
         val chars = pinStr.toCharArray()
         _uiState.update { it.copy(isBusy = true, gateErrorMessage = null) }
         viewModelScope.launch {
-            try {
-                when (val res = container.securityRepository.verifyGate1Pin(chars)) {
-                    is Gate1VerifyResult.Success -> {
-                        _uiState.update { it.copy(isBusy = false, gate1PinInput = "") }
-                        clearPendingHwFactor()
-                        session.moveToGate2()
+            when (val res = container.securityRepository.unlockWithPin(chars, pendingBioFactorSecret)) {
+                is PinUnlockResult.UnlockedReal -> {
+                    SensitiveBuffer.wipe(chars)
+                    clearSecondFactorSecrets()
+                    signalSuccessAndEnterVault(res.vaultMasterKey)
+                }
+                is PinUnlockResult.UnlockedGhost -> {
+                    SensitiveBuffer.wipe(chars)
+                    clearSecondFactorSecrets()
+                    _uiState.update { it.copy(isBusy = false, pinInput = "", pinSuccess = true) }
+                    delay(140L)
+                    _uiState.update { it.copy(pinSuccess = false) }
+                    session.openGhostVaultAndUnlock(res.ghostVaultKey)
+                }
+                PinUnlockResult.NeedBiometricSecondFactor -> {
+                    SensitiveBuffer.wipe(pendingStrictPinChars)
+                    pendingStrictPinChars = chars
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            pinInput = "",
+                            awaitingBiometricSecondFactor = true,
+                            gateErrorMessage = null
+                        )
                     }
-                    is Gate1VerifyResult.Failed -> {
-                        if (res.wiped) {
-                            _uiState.update {
-                                it.copy(
-                                    isBusy = false,
-                                    gate1PinInput = "",
-                                    pinErrorTrigger = it.pinErrorTrigger + 1,
-                                    gateErrorMessage = "Vault self-destruct threshold reached. Local store wiped."
-                                )
-                            }
-                            session.refreshFromStorage()
-                        } else {
-                            if (res.lockoutSeconds > 0L) startLockoutTicker(res.lockoutSeconds)
-                            _uiState.update {
-                                it.copy(
-                                    isBusy = false,
-                                    gate1PinInput = "",
-                                    pinErrorTrigger = it.pinErrorTrigger + 1,
-                                    gateErrorMessage = if (res.lockoutSeconds > 0L) {
-                                        "Incorrect PIN. Cooldown active (${res.lockoutSeconds}s)."
-                                    } else {
-                                        "Incorrect opening PIN (attempt ${res.attemptsUsed})."
-                                    }
-                                )
-                            }
-                        }
+                    if (activity != null) {
+                        triggerBiometricLogin(activity)
                     }
-                    is Gate1VerifyResult.LockedOut -> {
-                        startLockoutTicker(res.remainingSeconds)
+                }
+                PinUnlockResult.BiometricInvalidatedRecoveryRequired -> {
+                    SensitiveBuffer.wipe(chars)
+                    clearSecondFactorSecrets()
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            pinInput = "",
+                            pinErrorTrigger = it.pinErrorTrigger + 1,
+                            bioInvalidatedPrompt = true,
+                            gateErrorMessage = "Device biometrics changed. Use your Recovery Code to re-seal biometrics."
+                        )
+                    }
+                }
+                PinUnlockResult.HardwareSecretUnavailable -> {
+                    SensitiveBuffer.wipe(chars)
+                    clearSecondFactorSecrets()
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            pinInput = "",
+                            pinErrorTrigger = it.pinErrorTrigger + 1,
+                            gateErrorMessage = "Hardware keystore secret unavailable. Use Recovery Code."
+                        )
+                    }
+                }
+                is PinUnlockResult.Failed -> {
+                    SensitiveBuffer.wipe(chars)
+                    if (res.wiped) {
+                        clearSecondFactorSecrets()
                         _uiState.update {
                             it.copy(
                                 isBusy = false,
-                                gate1PinInput = "",
+                                pinInput = "",
+                                awaitingBiometricSecondFactor = false,
+                                awaitingPinAfterBiometric = false,
                                 pinErrorTrigger = it.pinErrorTrigger + 1,
-                                gateErrorMessage = "Locked out for ${res.remainingSeconds}s."
+                                gateErrorMessage = "Vault self-destruct limit reached. Encrypted data erased."
+                            )
+                        }
+                        session.refreshFromStorage()
+                    } else {
+                        if (res.lockoutSeconds > 0L) startLockoutTicker(res.lockoutSeconds)
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                pinInput = "",
+                                pinErrorTrigger = it.pinErrorTrigger + 1,
+                                gateErrorMessage = if (res.lockoutSeconds > 0L) {
+                                    "Cooldown · ${res.lockoutSeconds}s"
+                                } else {
+                                    "Incorrect PIN (attempt ${res.attemptsUsed})"
+                                }
                             )
                         }
                     }
                 }
-            } finally {
-                SensitiveBuffer.wipe(chars)
+                is PinUnlockResult.LockedOut -> {
+                    SensitiveBuffer.wipe(chars)
+                    startLockoutTicker(res.remainingSeconds)
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            pinInput = "",
+                            pinErrorTrigger = it.pinErrorTrigger + 1,
+                            gateErrorMessage = "Cooldown · ${res.remainingSeconds}s"
+                        )
+                    }
+                }
             }
         }
     }
 
-    fun generateOnboardingPassphrase(): String = PassphraseGenerator.generate(wordCount = 5)
+    fun triggerBiometricLogin(activity: FragmentActivity?) {
+        if (activity == null) {
+            _uiState.update { it.copy(gateErrorMessage = "Biometric prompt requires a FragmentActivity host.") }
+            return
+        }
+        if (_uiState.value.lockoutRemainingSeconds > 0L || _uiState.value.isBusy) return
+        viewModelScope.launch {
+            val meta = container.securityRepository.loadMetadata()
+            val ivB64 = meta.biometricSlotIvB64
+            if (meta.biometricInvalidated) {
+                _uiState.update {
+                    it.copy(
+                        bioInvalidatedPrompt = true,
+                        gateErrorMessage = if (meta.authSecurityMode == AuthSecurityMode.MAXIMUM) {
+                            "Device biometrics changed. Use Recovery Code to unlock and re-enable biometrics."
+                        } else {
+                            "Device biometrics changed. Enter 6-digit PIN and re-enable biometric."
+                        }
+                    )
+                }
+                return@launch
+            }
+            if (!meta.biometricEnabled || ivB64.isNullOrBlank()) {
+                _uiState.update { it.copy(gateErrorMessage = "Biometric login is not enabled.") }
+                return@launch
+            }
 
-    fun regenerateOnboardingRecoveryCode() {
+            val iv = java.util.Base64.getDecoder().decode(ivB64)
+            container.biometricAuthHelper.tryPrepareDecryptCipher(container.keystoreManager, iv).fold(
+                onSuccess = { decryptCipher ->
+                    container.biometricAuthHelper.authenticateWithCrypto(
+                        activity = activity,
+                        title = "Unseal BxB Vault",
+                        subtitle = if (meta.authSecurityMode == AuthSecurityMode.MAXIMUM) {
+                            "Strict Mode · Verify Class 3 biometric"
+                        } else {
+                            "Confirm fingerprint to unlock"
+                        },
+                        negativeButtonText = "Use PIN",
+                        cipher = decryptCipher,
+                        onSuccess = { unlockedCipher ->
+                            viewModelScope.launch {
+                                when (val res = container.securityRepository.unwrapBiometricSlot(unlockedCipher)) {
+                                    is BiometricUnlockResult.UnlockedReal -> {
+                                        clearSecondFactorSecrets()
+                                        signalSuccessAndEnterVault(res.vaultMasterKey)
+                                    }
+                                    is BiometricUnlockResult.NeedPinSecondFactor -> {
+                                        SensitiveBuffer.wipe(pendingBioFactorSecret)
+                                        pendingBioFactorSecret = res.bioFactorSecret
+                                        val strictPin = pendingStrictPinChars
+                                        if (strictPin != null) {
+                                            pendingStrictPinChars = null
+                                            val pinOutcome = container.securityRepository.unlockWithPin(strictPin, pendingBioFactorSecret)
+                                            SensitiveBuffer.wipe(strictPin)
+                                            if (pinOutcome is PinUnlockResult.UnlockedReal) {
+                                                clearSecondFactorSecrets()
+                                                signalSuccessAndEnterVault(pinOutcome.vaultMasterKey)
+                                                return@launch
+                                            }
+                                        }
+                                        _uiState.update {
+                                            it.copy(
+                                                awaitingBiometricSecondFactor = false,
+                                                awaitingPinAfterBiometric = true,
+                                                gateErrorMessage = null
+                                            )
+                                        }
+                                    }
+                                    BiometricUnlockResult.BiometricInvalidated -> {
+                                        handleBiometricInvalidatedState(meta.authSecurityMode)
+                                    }
+                                    is BiometricUnlockResult.LockedOut -> {
+                                        startLockoutTicker(res.remainingSeconds)
+                                    }
+                                }
+                            }
+                        },
+                        onError = { msg ->
+                            if (msg != "Cancelled") {
+                                _uiState.update { it.copy(gateErrorMessage = msg) }
+                            }
+                        }
+                    )
+                },
+                onFailure = {
+                    viewModelScope.launch {
+                        container.securityRepository.markBiometricInvalidated()
+                        handleBiometricInvalidatedState(meta.authSecurityMode)
+                    }
+                }
+            )
+        }
+    }
+
+    private fun handleBiometricInvalidatedState(mode: AuthSecurityMode) {
+        clearSecondFactorSecrets()
         _uiState.update {
-            it.copy(onboardingGeneratedRecoveryCode = container.securityRepository.generateRecoveryCode())
+            it.copy(
+                isBusy = false,
+                awaitingBiometricSecondFactor = false,
+                bioInvalidatedPrompt = true,
+                gateErrorMessage = if (mode == AuthSecurityMode.MAXIMUM) {
+                    "Biometric enrollment changed on device. Unlock with Recovery Code."
+                } else {
+                    "Biometric enrollment changed. Unlock with 6-digit PIN and re-enable biometrics."
+                }
+            )
         }
     }
 
     fun completeOnboardingSetup(
-        activity: FragmentActivity,
+        activity: FragmentActivity?,
         pin: CharArray,
-        vaultPassword: CharArray,
         requestedMode: AuthSecurityMode,
         enableBiometrics: Boolean
     ) {
         val bioReady = container.biometricAuthHelper.checkStrongBiometricStatus() == BiometricHardwareStatus.Ready
-        if (enableBiometrics && bioReady) {
+        if (enableBiometrics && bioReady && activity != null) {
             val cipherResult = container.biometricAuthHelper.tryPrepareEncryptCipher(container.keystoreManager)
             cipherResult.fold(
                 onSuccess = { encryptCipher ->
                     container.biometricAuthHelper.authenticateWithCrypto(
                         activity = activity,
-                        title = "Seal Hardware Biometric Key",
+                        title = "Bind Class 3 Biometric",
                         subtitle = if (requestedMode == AuthSecurityMode.MAXIMUM) {
-                            "Required for Dual-Factor Maximum Security Mode"
+                            "Strict Mode · Requires PIN and biometric"
                         } else {
-                            "Enable Class 3 fingerprint unlock for BxB"
+                            "Fast Mode · Unlock with biometric or 6-digit PIN"
                         },
-                        negativeButtonText = "Skip Biometrics",
+                        negativeButtonText = "Use PIN Only",
                         cipher = encryptCipher,
                         onSuccess = { authedCipher ->
-                            finalizeOnboarding(pin, vaultPassword, requestedMode, authedCipher)
+                            finalizeOnboarding(pin, requestedMode, authedCipher)
                         },
                         onError = { msg ->
                             if (msg == "Cancelled" && requestedMode == AuthSecurityMode.STANDARD) {
-                                finalizeOnboarding(pin, vaultPassword, AuthSecurityMode.STANDARD, null)
+                                finalizeOnboarding(pin, AuthSecurityMode.STANDARD, null)
                             } else {
                                 SensitiveBuffer.wipe(pin)
-                                SensitiveBuffer.wipe(vaultPassword)
                                 _uiState.update {
                                     it.copy(
                                         isBusy = false,
-                                        gateErrorMessage = if (msg == "Cancelled") "Biometric enrolment skipped." else msg
+                                        gateErrorMessage = if (msg == "Cancelled") "Biometric skipped." else msg
                                     )
                                 }
                             }
@@ -185,27 +348,27 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 },
                 onFailure = {
-                    finalizeOnboarding(pin, vaultPassword, AuthSecurityMode.STANDARD, null)
+                    finalizeOnboarding(pin, AuthSecurityMode.STANDARD, null)
                 }
             )
         } else {
-            finalizeOnboarding(pin, vaultPassword, AuthSecurityMode.STANDARD, null)
+            finalizeOnboarding(pin, AuthSecurityMode.STANDARD, null)
         }
     }
 
     private fun finalizeOnboarding(
         pin: CharArray,
-        vaultPassword: CharArray,
         mode: AuthSecurityMode,
-        biometricCipher: javax.crypto.Cipher?
+        biometricCipher: Cipher?
     ) {
-        val recCode = _uiState.value.onboardingGeneratedRecoveryCode?.toCharArray()
+        val recCode = (_uiState.value.onboardingGeneratedRecoveryCode
+            ?: container.securityRepository.generateRecoveryCode()).toCharArray()
+        val recStr = String(recCode)
         _uiState.update { it.copy(isBusy = true, gateErrorMessage = null) }
         viewModelScope.launch {
             try {
-                val vmk = container.securityRepository.setupVault(
-                    gate1Pin = pin,
-                    gate2Password = vaultPassword,
+                val vmk = container.securityRepository.setupVaultWithPin(
+                    pin = pin,
                     securityMode = mode,
                     biometricEncryptCipher = biometricCipher,
                     recoveryCode = recCode,
@@ -216,12 +379,12 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 _uiState.update {
                     it.copy(
                         isBusy = false,
+                        onboardingGeneratedRecoveryCode = recStr,
                         pendingOnboardingRecoveryAck = true
                     )
                 }
             } finally {
                 SensitiveBuffer.wipe(pin)
-                SensitiveBuffer.wipe(vaultPassword)
                 SensitiveBuffer.wipe(recCode)
             }
         }
@@ -241,95 +404,113 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun triggerGate2Biometric(activity: FragmentActivity) {
-        if (_uiState.value.lockoutRemainingSeconds > 0L || _uiState.value.isBusy) return
-        viewModelScope.launch {
-            val meta = container.securityRepository.loadMetadata()
-            val ivB64 = meta.biometricSlotIvB64
-            if (!meta.biometricEnabled || ivB64.isNullOrBlank()) {
-                _uiState.update { it.copy(gateErrorMessage = "Biometric key not enrolled on this vault.") }
-                return@launch
-            }
-            val iv = java.util.Base64.getDecoder().decode(ivB64)
-            val cipherRes = container.biometricAuthHelper.tryPrepareDecryptCipher(container.keystoreManager, iv)
-            cipherRes.fold(
-                onSuccess = { decryptCipher ->
-                    container.biometricAuthHelper.authenticateWithCrypto(
-                        activity = activity,
-                        title = "Unseal BxB Vault",
-                        subtitle = if (meta.authSecurityMode == AuthSecurityMode.MAXIMUM) {
-                            "Step 1 of 2 · Verify Class 3 biometric"
-                        } else {
-                            "Verify hardware biometric"
-                        },
-                        negativeButtonText = "Use Password",
-                        cipher = decryptCipher,
-                        onSuccess = { unlockedCipher ->
-                            viewModelScope.launch {
-                                when (val res = container.securityRepository.unwrapBiometricFactor(unlockedCipher)) {
-                                    is Gate2UnlockResult.UnlockedReal -> {
-                                        clearPendingHwFactor()
-                                        session.openRealVaultAndUnlock(res.vaultMasterKey)
-                                    }
-                                    is Gate2UnlockResult.NeedPasswordSecondFactor -> {
-                                        clearPendingHwFactor()
-                                        pendingHwFactorSecret = res.hwFactorSecret
-                                        _uiState.update {
-                                            it.copy(
-                                                awaitingPasswordAfterBiometric = true,
-                                                gateErrorMessage = null
-                                            )
-                                        }
-                                    }
-                                    is Gate2UnlockResult.BiometricInvalidated -> {
-                                        _uiState.update {
-                                            it.copy(
-                                                bioInvalidatedRecoveryPrompt = true,
-                                                gateErrorMessage = "Device biometrics changed — keystore key permanently invalidated. Use your Recovery Code to re-seal biometrics."
-                                            )
-                                        }
-                                    }
-                                    is Gate2UnlockResult.LockedOut -> {
-                                        startLockoutTicker(res.remainingSeconds)
-                                    }
-                                    else -> Unit
-                                }
-                            }
-                        },
-                        onError = { msg ->
-                            if (msg != "Cancelled") {
-                                _uiState.update { it.copy(gateErrorMessage = msg) }
-                            }
-                        }
-                    )
-                },
-                onFailure = {
-                    _uiState.update {
-                        it.copy(
-                            bioInvalidatedRecoveryPrompt = true,
-                            gateErrorMessage = "Hardware biometric key was invalidated (fingerprint list modified). Use your Recovery Code below."
-                        )
-                    }
-                }
-            )
-        }
-    }
-
-    fun submitGate2Password(password: CharArray) {
-        if (_uiState.value.lockoutRemainingSeconds > 0L || _uiState.value.isBusy) {
-            SensitiveBuffer.wipe(password)
+    fun migrateLegacyVaultWithPassword(
+        activity: FragmentActivity?,
+        legacyPassword: CharArray,
+        newPin: CharArray,
+        requestedMode: AuthSecurityMode,
+        enableBiometrics: Boolean
+    ) {
+        if (activity == null) {
+            SensitiveBuffer.wipe(legacyPassword)
+            SensitiveBuffer.wipe(newPin)
             return
         }
         _uiState.update { it.copy(isBusy = true, gateErrorMessage = null) }
         viewModelScope.launch {
-            try {
-                val res = container.securityRepository.unlockGate2WithPassword(
-                    password = password,
-                    hwFactorSecret = pendingHwFactorSecret
+            val meta = container.securityRepository.loadMetadata()
+            if (meta.authSecurityMode == AuthSecurityMode.MAXIMUM && !meta.biometricSlotIvB64.isNullOrBlank()) {
+                val iv = java.util.Base64.getDecoder().decode(meta.biometricSlotIvB64)
+                container.biometricAuthHelper.tryPrepareDecryptCipher(container.keystoreManager, iv).fold(
+                    onSuccess = { decryptCipher ->
+                        container.biometricAuthHelper.authenticateWithCrypto(
+                            activity = activity,
+                            title = "Migrate Vault to A17 PIN",
+                            subtitle = "Confirm legacy biometric to unwrap VMK",
+                            negativeButtonText = "Cancel",
+                            cipher = decryptCipher,
+                            onSuccess = { unlocked ->
+                                viewModelScope.launch {
+                                    val vmk = container.securityRepository.unwrapLegacyPasswordVmk(legacyPassword, unlocked)
+                                    SensitiveBuffer.wipe(legacyPassword)
+                                    finishLegacyMigration(activity, vmk, newPin, requestedMode, enableBiometrics)
+                                }
+                            },
+                            onError = { msg ->
+                                SensitiveBuffer.wipe(legacyPassword)
+                                SensitiveBuffer.wipe(newPin)
+                                _uiState.update { it.copy(isBusy = false, gateErrorMessage = msg) }
+                            }
+                        )
+                    },
+                    onFailure = {
+                        SensitiveBuffer.wipe(legacyPassword)
+                        SensitiveBuffer.wipe(newPin)
+                        _uiState.update {
+                            it.copy(isBusy = false, gateErrorMessage = "Legacy biometric unavailable; reset vault cleanly.")
+                        }
+                    }
                 )
-                handleGate2UnlockResult(res, gateStageLabel = "GATE2_PASSWORD")
+            } else {
+                val vmk = container.securityRepository.unwrapLegacyPasswordVmk(legacyPassword)
+                SensitiveBuffer.wipe(legacyPassword)
+                finishLegacyMigration(activity, vmk, newPin, requestedMode, enableBiometrics)
+            }
+        }
+    }
+
+    private fun finishLegacyMigration(
+        activity: FragmentActivity,
+        vmk: ByteArray?,
+        newPin: CharArray,
+        requestedMode: AuthSecurityMode,
+        enableBiometrics: Boolean
+    ) {
+        if (vmk == null) {
+            SensitiveBuffer.wipe(newPin)
+            _uiState.update {
+                it.copy(isBusy = false, gateErrorMessage = "Legacy password incorrect.")
+            }
+            return
+        }
+        val bioReady = container.biometricAuthHelper.checkStrongBiometricStatus() == BiometricHardwareStatus.Ready
+        if (enableBiometrics && bioReady) {
+            container.biometricAuthHelper.tryPrepareEncryptCipher(container.keystoreManager).fold(
+                onSuccess = { encryptCipher ->
+                    container.biometricAuthHelper.authenticateWithCrypto(
+                        activity = activity,
+                        title = "Seal A17 Biometric Key",
+                        subtitle = "Complete PIN-only login setup",
+                        negativeButtonText = "Skip Biometrics",
+                        cipher = encryptCipher,
+                        onSuccess = { authed ->
+                            applyLegacyUpgrade(vmk, newPin, requestedMode, authed)
+                        },
+                        onError = {
+                            applyLegacyUpgrade(vmk, newPin, AuthSecurityMode.STANDARD, null)
+                        }
+                    )
+                },
+                onFailure = { applyLegacyUpgrade(vmk, newPin, AuthSecurityMode.STANDARD, null) }
+            )
+        } else {
+            applyLegacyUpgrade(vmk, newPin, AuthSecurityMode.STANDARD, null)
+        }
+    }
+
+    private fun applyLegacyUpgrade(
+        vmk: ByteArray,
+        newPin: CharArray,
+        mode: AuthSecurityMode,
+        bioCipher: Cipher?
+    ) {
+        viewModelScope.launch {
+            try {
+                container.securityRepository.updatePinAndBiometricSlots(vmk, newPin, mode, bioCipher)
+                session.openRealVaultAndUnlock(vmk, isInitialSetup = false)
+                _uiState.update { it.copy(isBusy = false, gateErrorMessage = null) }
             } finally {
-                SensitiveBuffer.wipe(password)
+                SensitiveBuffer.wipe(newPin)
             }
         }
     }
@@ -342,12 +523,51 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update { it.copy(isBusy = true, gateErrorMessage = null) }
         viewModelScope.launch {
             try {
-                val res = container.securityRepository.recoverVmkWithRecoveryCode(recoveryCode)
-                if (res is Gate2UnlockResult.UnlockedReal) {
-                    container.securityRepository.invalidateBiometricSlot()
-                    _uiState.update { it.copy(recoveryDialogVisible = false, bioInvalidatedRecoveryPrompt = false) }
+                when (val res = container.securityRepository.recoverVmkWithRecoveryCode(recoveryCode)) {
+                    is RecoveryUnlockResult.UnlockedReal -> {
+                        container.securityRepository.markBiometricInvalidated()
+                        clearSecondFactorSecrets()
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                recoveryDialogVisible = false,
+                                bioInvalidatedPrompt = false,
+                                gateErrorMessage = null
+                            )
+                        }
+                        session.openRealVaultAndUnlock(res.vaultMasterKey)
+                    }
+                    is RecoveryUnlockResult.Failed -> {
+                        if (res.wiped) {
+                            clearSecondFactorSecrets()
+                            _uiState.update {
+                                it.copy(
+                                    isBusy = false,
+                                    gateErrorMessage = "Vault self-destruct limit reached. Encrypted data erased."
+                                )
+                            }
+                            session.refreshFromStorage()
+                        } else {
+                            if (res.lockoutSeconds > 0L) startLockoutTicker(res.lockoutSeconds)
+                            _uiState.update {
+                                it.copy(
+                                    isBusy = false,
+                                    gateErrorMessage = if (res.lockoutSeconds > 0L) {
+                                        "Cooldown · ${res.lockoutSeconds}s"
+                                    } else {
+                                        "Invalid Recovery Code (attempt ${res.attemptsUsed})"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    is RecoveryUnlockResult.LockedOut -> {
+                        startLockoutTicker(res.remainingSeconds)
+                        _uiState.update {
+                            it.copy(isBusy = false, gateErrorMessage = "Cooldown · ${res.remainingSeconds}s")
+                        }
+                    }
                 }
-                handleGate2UnlockResult(res, gateStageLabel = "GATE2_RECOVERY")
             } finally {
                 SensitiveBuffer.wipe(recoveryCode)
             }
@@ -358,83 +578,100 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
         _uiState.update { it.copy(recoveryDialogVisible = visible, gateErrorMessage = null) }
     }
 
-    private suspend fun handleGate2UnlockResult(res: Gate2UnlockResult, gateStageLabel: String) {
-        when (res) {
-            is Gate2UnlockResult.UnlockedReal -> {
-                clearPendingHwFactor()
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        awaitingPasswordAfterBiometric = false,
-                        gateErrorMessage = null
-                    )
-                }
-                session.openRealVaultAndUnlock(res.vaultMasterKey)
-            }
-            is Gate2UnlockResult.UnlockedGhost -> {
-                clearPendingHwFactor()
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        awaitingPasswordAfterBiometric = false,
-                        gateErrorMessage = null
-                    )
-                }
-                session.openGhostVaultAndUnlock(res.ghostVaultKey)
-            }
-            is Gate2UnlockResult.NeedBiometricFirstFactor -> {
-                _uiState.update { it.copy(isBusy = false, gateErrorMessage = res.reason) }
-            }
-            is Gate2UnlockResult.Failed -> {
-                if (res.wiped) {
-                    clearPendingHwFactor()
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            awaitingPasswordAfterBiometric = false,
-                            gateErrorMessage = "Vault self-destruct limit reached. Encrypted data erased."
-                        )
-                    }
-                    session.refreshFromStorage()
-                } else {
-                    if (res.lockoutSeconds > 0L) startLockoutTicker(res.lockoutSeconds)
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            gateErrorMessage = if (res.lockoutSeconds > 0L) {
-                                "Incorrect credential. Lockout: ${res.lockoutSeconds}s."
-                            } else {
-                                "Incorrect vault credential (attempt ${res.attemptsUsed})."
-                            }
-                        )
-                    }
-                }
-            }
-            is Gate2UnlockResult.LockedOut -> {
-                startLockoutTicker(res.remainingSeconds)
-                _uiState.update {
-                    it.copy(isBusy = false, gateErrorMessage = "Locked out (${res.remainingSeconds}s).")
-                }
-            }
-            is Gate2UnlockResult.NeedPasswordSecondFactor -> {
-                clearPendingHwFactor()
-                pendingHwFactorSecret = res.hwFactorSecret
-                _uiState.update { it.copy(isBusy = false, awaitingPasswordAfterBiometric = true) }
-            }
-            is Gate2UnlockResult.BiometricInvalidated -> {
-                _uiState.update {
-                    it.copy(
-                        isBusy = false,
-                        bioInvalidatedRecoveryPrompt = true,
-                        gateErrorMessage = "Biometric key invalidated ($gateStageLabel)."
-                    )
-                }
-            }
+    /**
+     * A17 post-unlock biometric re-enrollment (used after hardware biometric invalidation or
+     * when enabling Class 3 biometrics from Vault Seal Controls).
+     */
+    fun reenableBiometricFromUnlockedSession(
+        activity: FragmentActivity,
+        strictModeCurrentPin: CharArray? = null
+    ) {
+        val vmk = container.vaultRepository.activeVmkCopyOrNull()
+        if (vmk == null) {
+            SensitiveBuffer.wipe(strictModeCurrentPin)
+            session.showBanner("Unlock vault before re-enrolling biometric.")
+            return
         }
+        val mode = session.state.value.authSecurityMode
+        if (mode == AuthSecurityMode.MAXIMUM && (strictModeCurrentPin == null || strictModeCurrentPin.size != 6)) {
+            SensitiveBuffer.wipe(vmk)
+            SensitiveBuffer.wipe(strictModeCurrentPin)
+            session.showBanner("Enter current 6-digit PIN to re-bind Strict biometrics.")
+            return
+        }
+        container.keystoreManager.regenerateBiometricKey()
+        container.biometricAuthHelper.tryPrepareEncryptCipher(container.keystoreManager).fold(
+            onSuccess = { cipher ->
+                container.biometricAuthHelper.authenticateWithCrypto(
+                    activity = activity,
+                    title = "Re-seal Class 3 Biometric",
+                    subtitle = "Bind current device biometrics to BxB Slot B",
+                    negativeButtonText = "Cancel",
+                    cipher = cipher,
+                    onSuccess = { authedCipher ->
+                        viewModelScope.launch {
+                            try {
+                                val latestMeta = container.securityRepository.loadMetadata()
+                                if (latestMeta.authSecurityMode == AuthSecurityMode.MAXIMUM && strictModeCurrentPin != null) {
+                                    container.securityRepository.updatePinAndBiometricSlots(
+                                        vmk = vmk,
+                                        newOrCurrentPin = strictModeCurrentPin,
+                                        securityMode = AuthSecurityMode.MAXIMUM,
+                                        biometricEncryptCipher = authedCipher
+                                    )
+                                } else {
+                                    container.securityRepository.reenableFastBiometricSlot(vmk, authedCipher)
+                                }
+                                val updated = container.securityRepository.loadMetadata()
+                                session.applyMetadata(updated)
+                                _uiState.update { it.copy(bioInvalidatedPrompt = false, gateErrorMessage = null) }
+                                session.showBanner("Biometric Slot B re-sealed.")
+                            } finally {
+                                SensitiveBuffer.wipe(vmk)
+                                SensitiveBuffer.wipe(strictModeCurrentPin)
+                            }
+                        }
+                    },
+                    onError = { msg ->
+                        SensitiveBuffer.wipe(vmk)
+                        SensitiveBuffer.wipe(strictModeCurrentPin)
+                        if (msg != "Cancelled") session.showBanner(msg)
+                    }
+                )
+            },
+            onFailure = { err ->
+                SensitiveBuffer.wipe(vmk)
+                SensitiveBuffer.wipe(strictModeCurrentPin)
+                session.showBanner(err.message ?: "Biometric hardware unavailable.")
+            }
+        )
+    }
+
+    private suspend fun signalSuccessAndEnterVault(vmk: ByteArray) {
+        _uiState.update {
+            it.copy(
+                isBusy = false,
+                pinInput = "",
+                pinSuccess = true,
+                awaitingBiometricSecondFactor = false,
+                awaitingPinAfterBiometric = false,
+                bioInvalidatedPrompt = false,
+                gateErrorMessage = null
+            )
+        }
+        delay(120L)
+        _uiState.update { it.copy(pinSuccess = false) }
+        session.openRealVaultAndUnlock(vmk)
     }
 
     private fun startLockoutTicker(initialSeconds: Long) {
         lockoutTimerJob?.cancel()
+        _uiState.update {
+            it.copy(
+                lockoutRemainingSeconds = initialSeconds,
+                lockoutTotalSeconds = maxOf(it.lockoutTotalSeconds, initialSeconds)
+            )
+        }
         lockoutTimerJob = viewModelScope.launch {
             var remaining = initialSeconds
             while (isActive && remaining > 0L) {
@@ -442,18 +679,20 @@ class AuthViewModel(app: Application) : AndroidViewModel(app) {
                 delay(1000L)
                 remaining = container.securityRepository.currentLockoutRemainingSeconds()
             }
-            _uiState.update { it.copy(lockoutRemainingSeconds = 0L) }
+            _uiState.update { it.copy(lockoutRemainingSeconds = 0L, lockoutTotalSeconds = 0L) }
         }
     }
 
-    private fun clearPendingHwFactor() {
-        SensitiveBuffer.wipe(pendingHwFactorSecret)
-        pendingHwFactorSecret = null
+    private fun clearSecondFactorSecrets() {
+        SensitiveBuffer.wipe(pendingBioFactorSecret)
+        pendingBioFactorSecret = null
+        SensitiveBuffer.wipe(pendingStrictPinChars)
+        pendingStrictPinChars = null
     }
 
     override fun onCleared() {
         super.onCleared()
-        clearPendingHwFactor()
+        clearSecondFactorSecrets()
         SensitiveBuffer.wipe(pendingSetupVmk)
         pendingSetupVmk = null
     }

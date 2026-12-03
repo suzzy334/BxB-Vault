@@ -28,8 +28,8 @@ import kotlinx.coroutines.withContext
 enum class LockStage {
     LOADING,
     ONBOARDING,
-    GATE1_PIN,
-    GATE2_VAULT_AUTH,
+    LEGACY_MIGRATION,
+    PIN_LOGIN,
     UNLOCKED
 }
 
@@ -41,6 +41,7 @@ data class SessionUiState(
     val authSecurityMode: AuthSecurityMode = AuthSecurityMode.STANDARD,
     val biometricStatus: BiometricHardwareStatus = BiometricHardwareStatus.Unavailable,
     val biometricEnabled: Boolean = false,
+    val biometricInvalidated: Boolean = false,
     val cardsPinConfigured: Boolean = false,
     val isCardsUnlocked: Boolean = false,
     val ghostEnabled: Boolean = false,
@@ -62,8 +63,9 @@ data class SessionUiState(
 )
 
 /**
- * Shared coordinator managing vault unlock lifecycle, dedicated Cards-only section lock state,
- * MDM policies, 15s clipboard burn timer, and instant RAM zeroization on lock/stop.
+ * Shared coordinator managing vault unlock lifecycle (A17 PIN + Biometric only),
+ * dedicated 6-digit Cards-only lock state, MDM policies, 15s clipboard burn timer,
+ * and instant RAM zeroization on lock/stop.
  */
 class VaultSessionCoordinator(
     private val app: Application,
@@ -97,7 +99,6 @@ class VaultSessionCoordinator(
                 val metaResult = container.securityRepository.loadMetadataResult()
                 Quad(bio, sb, tamper, metaResult)
             }
-
             when (res) {
                 is MetadataLoadResult.Empty -> {
                     _state.update {
@@ -139,11 +140,12 @@ class VaultSessionCoordinator(
         report: DeviceTamperReport = _state.value.tamperReport
     ) {
         val currentStage = _state.value.lockStage
+        val isLegacyUnmigrated = meta.isOnboarded && meta.schemaVersion < 3 && meta.pinVerifierHash.isNullOrBlank()
         val targetStage = when {
             !meta.isOnboarded -> LockStage.ONBOARDING
+            isLegacyUnmigrated -> LockStage.LEGACY_MIGRATION
             currentStage == LockStage.UNLOCKED -> LockStage.UNLOCKED
-            currentStage == LockStage.GATE2_VAULT_AUTH -> LockStage.GATE2_VAULT_AUTH
-            else -> LockStage.GATE1_PIN
+            else -> LockStage.PIN_LOGIN
         }
         _state.update {
             it.copy(
@@ -153,6 +155,7 @@ class VaultSessionCoordinator(
                 authSecurityMode = meta.authSecurityMode,
                 biometricStatus = bioStatus,
                 biometricEnabled = meta.biometricEnabled,
+                biometricInvalidated = meta.biometricInvalidated,
                 cardsPinConfigured = !meta.cardsPinHash.isNullOrBlank(),
                 ghostEnabled = meta.ghostEnabled,
                 autoLockTimeout = meta.autoLockTimeout,
@@ -176,12 +179,17 @@ class VaultSessionCoordinator(
             container.vaultRepository.openRealVault(vmk)
             val meta = container.securityRepository.loadMetadata()
             applyMetadata(meta)
+            val banner = when {
+                isInitialSetup -> "BxB vault initialized on this device."
+                meta.biometricInvalidated -> "Biometric key invalidated after OS enrollment change · re-enable in Vault Seal."
+                else -> null
+            }
             _state.update {
                 it.copy(
                     lockStage = LockStage.UNLOCKED,
                     isGhostSession = false,
                     privacyVeilVisible = false,
-                    statusBanner = if (isInitialSetup) "BxB vault initialized on this device." else null
+                    statusBanner = banner
                 )
             }
             syncReminderState()
@@ -206,10 +214,6 @@ class VaultSessionCoordinator(
         } finally {
             SensitiveBuffer.wipe(ghostKey)
         }
-    }
-
-    fun moveToGate2() {
-        _state.update { it.copy(lockStage = LockStage.GATE2_VAULT_AUTH, statusBanner = null) }
     }
 
     fun showBanner(message: String, autoDismissMs: Long = 4000L) {
@@ -316,17 +320,18 @@ class VaultSessionCoordinator(
         }
     }
 
-    fun lockVault(reason: String? = null, returnToGate1: Boolean = true) {
+    fun lockVault(reason: String? = null) {
         clipboardCountdownJob?.cancel()
         container.clipboardHelper.wipeNow()
         scope.launch {
             val stage = withContext(Dispatchers.IO) {
                 container.vaultRepository.closeAndWipeMemory()
                 val meta = container.securityRepository.loadMetadata()
+                val isLegacyUnmigrated = meta.isOnboarded && meta.schemaVersion < 3 && meta.pinVerifierHash.isNullOrBlank()
                 when {
                     !meta.isOnboarded -> LockStage.ONBOARDING
-                    returnToGate1 -> LockStage.GATE1_PIN
-                    else -> LockStage.GATE2_VAULT_AUTH
+                    isLegacyUnmigrated -> LockStage.LEGACY_MIGRATION
+                    else -> LockStage.PIN_LOGIN
                 }
             }
             _state.update {

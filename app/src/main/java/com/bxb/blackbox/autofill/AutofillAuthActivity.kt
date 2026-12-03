@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,17 +44,18 @@ import com.bxb.blackbox.BxBApplication
 import com.bxb.blackbox.ui.still.BxBStillTheme
 import com.bxb.blackbox.ui.still.LocalStillColors
 import com.bxb.blackbox.ui.still.MonoTabularStyle
+import com.bxb.blackbox.ui.still.StillGlyph
 import com.bxb.blackbox.ui.still.StillLocalOnlyPill
 import com.bxb.blackbox.ui.still.StillPinDotsRow
-import com.bxb.blackbox.ui.still.StillPrimaryButton
 import com.bxb.blackbox.ui.still.StillSecondaryButton
-import com.bxb.blackbox.ui.still.StillSecretOutlinedField
 import com.bxb.blackbox.ui.still.StillSecureKeypad
 import com.bxb.blackbox.ui.still.StillSurfaceCard
 import com.bxb.core.cards.CardNumberUtils
 import com.bxb.core.crypto.AuthSecurityMode
+import com.bxb.core.crypto.BiometricUnlockResult
+import com.bxb.core.crypto.CardsPinManager
 import com.bxb.core.crypto.CardsPinUnlockOutcome
-import com.bxb.core.crypto.Gate2UnlockResult
+import com.bxb.core.crypto.PinUnlockResult
 import com.bxb.core.crypto.SensitiveBuffer
 import com.bxb.core.vault.VaultGroupCategory
 import com.bxb.core.vault.VaultItemSummary
@@ -64,9 +64,9 @@ import kotlinx.coroutines.launch
 import java.util.Base64
 
 /**
- * Biometric-gated activity displayed when the user taps BxB inside Android Autofill.
- * Never reveals any secret without confirming biometric CryptoObject or vault credentials,
- * and cleans up temporary sessions immediately after returning the selected Dataset.
+ * Biometric + 6-digit PIN gated activity displayed when the user taps BxB inside Android Autofill.
+ * Never reveals any secret without confirming A17 vault credentials + Cards PIN,
+ * and wipes temporary sessions immediately after returning the selected Dataset.
  */
 class AutofillAuthActivity : AppCompatActivity() {
 
@@ -140,18 +140,20 @@ class AutofillAuthActivity : AppCompatActivity() {
         var unlockedTempRepo by remember { mutableStateOf<VaultRepository?>(null) }
         var cards by remember { mutableStateOf<List<VaultItemSummary>>(emptyList()) }
         var isAuthenticated by remember { mutableStateOf(false) }
-        var awaitingPasswordAfterBio by remember { mutableStateOf(false) }
+        var awaitingPinAfterBio by remember { mutableStateOf(false) }
         var awaitingCardsPin by remember { mutableStateOf(false) }
+        var loginPinInput by remember { mutableStateOf("") }
+        var loginPinErrorTrigger by remember { mutableIntStateOf(0) }
         var cardsPinInput by remember { mutableStateOf("") }
         var cardsPinErrorTrigger by remember { mutableIntStateOf(0) }
-        var pendingHwSecret by remember { mutableStateOf<ByteArray?>(null) }
+        var pendingBioSecret by remember { mutableStateOf<ByteArray?>(null) }
         var pendingTempVmk by remember { mutableStateOf<ByteArray?>(null) }
-        var passwordInput by remember { mutableStateOf("") }
         var errorMsg by remember { mutableStateOf<String?>(null) }
+        var bioAvailable by remember { mutableStateOf(false) }
 
         DisposableEffect(Unit) {
             onDispose {
-                SensitiveBuffer.wipe(pendingHwSecret)
+                SensitiveBuffer.wipe(pendingBioSecret)
                 SensitiveBuffer.wipe(pendingTempVmk)
             }
         }
@@ -162,7 +164,7 @@ class AutofillAuthActivity : AppCompatActivity() {
             isAuthenticated = true
         }
 
-        suspend fun completeGate2Unlock(vmk: ByteArray) {
+        suspend fun completeVaultUnlock(vmk: ByteArray) {
             val repo = if (container.vaultRepository.hasActiveSession()) {
                 container.vaultRepository
             } else {
@@ -171,7 +173,9 @@ class AutofillAuthActivity : AppCompatActivity() {
                     unlockedTempRepo = it
                 }
             }
-            val needsCardsPin = container.coreSdk.cardsPinManager.hasPin() && !repo.isCardsSectionUnlocked.value
+            val needsCardsPin = container.coreSdk.cardsPinManager.hasPin() &&
+                !container.coreSdk.cardsPinManager.needsLegacyUpgrade() &&
+                !repo.isCardsSectionUnlocked.value
             if (needsCardsPin) {
                 SensitiveBuffer.wipe(pendingTempVmk)
                 pendingTempVmk = vmk.copyOf()
@@ -185,15 +189,17 @@ class AutofillAuthActivity : AppCompatActivity() {
             }
         }
 
-        fun promptBiometricUnlock() {
+        fun promptBiometricUnlock(pendingPinChars: CharArray? = null) {
             scope.launch {
                 val meta = container.securityRepository.loadMetadata()
                 if (!meta.isOnboarded) {
+                    SensitiveBuffer.wipe(pendingPinChars)
                     errorMsg = "Open BxB first to finish initial vault setup."
                     return@launch
                 }
+                bioAvailable = meta.biometricEnabled && !meta.biometricInvalidated && !meta.biometricSlotIvB64.isNullOrBlank()
                 val ivB64 = meta.biometricSlotIvB64
-                if (meta.biometricEnabled && !ivB64.isNullOrBlank()) {
+                if (meta.biometricEnabled && !meta.biometricInvalidated && !ivB64.isNullOrBlank()) {
                     val iv = Base64.getDecoder().decode(ivB64)
                     container.biometricAuthHelper.tryPrepareDecryptCipher(container.keystoreManager, iv).fold(
                         onSuccess = { cipher ->
@@ -201,25 +207,61 @@ class AutofillAuthActivity : AppCompatActivity() {
                                 activity = this@AutofillAuthActivity,
                                 title = "BxB Autofill",
                                 subtitle = "Authenticate to fill card fields",
-                                negativeButtonText = "Use Password",
+                                negativeButtonText = "Use PIN",
                                 cipher = cipher,
                                 onSuccess = { unlockedCipher ->
                                     scope.launch {
-                                        when (val res = container.securityRepository.unwrapBiometricFactor(unlockedCipher)) {
-                                            is Gate2UnlockResult.UnlockedReal -> completeGate2Unlock(res.vaultMasterKey)
-                                            is Gate2UnlockResult.NeedPasswordSecondFactor -> {
-                                                pendingHwSecret = res.hwFactorSecret
-                                                awaitingPasswordAfterBio = true
+                                        when (val res = container.securityRepository.unwrapBiometricSlot(unlockedCipher)) {
+                                            is BiometricUnlockResult.UnlockedReal -> {
+                                                SensitiveBuffer.wipe(pendingPinChars)
+                                                completeVaultUnlock(res.vaultMasterKey)
                                             }
-                                            else -> errorMsg = "Biometric verification did not unlock vault."
+                                            is BiometricUnlockResult.NeedPinSecondFactor -> {
+                                                SensitiveBuffer.wipe(pendingBioSecret)
+                                                pendingBioSecret = res.bioFactorSecret
+                                                if (pendingPinChars != null) {
+                                                    val resPin = container.securityRepository.unlockWithPin(pendingPinChars, pendingBioSecret)
+                                                    SensitiveBuffer.wipe(pendingPinChars)
+                                                    if (resPin is PinUnlockResult.UnlockedReal) {
+                                                        SensitiveBuffer.wipe(pendingBioSecret)
+                                                        pendingBioSecret = null
+                                                        completeVaultUnlock(resPin.vaultMasterKey)
+                                                        return@launch
+                                                    }
+                                                }
+                                                awaitingPinAfterBio = true
+                                            }
+                                            BiometricUnlockResult.BiometricInvalidated -> {
+                                                SensitiveBuffer.wipe(pendingPinChars)
+                                                bioAvailable = false
+                                                errorMsg = if (meta.authSecurityMode == AuthSecurityMode.MAXIMUM) {
+                                                    "Biometrics changed. Recover inside BxB app first."
+                                                } else {
+                                                    "Biometrics changed; enter 6-digit PIN."
+                                                }
+                                            }
+                                            is BiometricUnlockResult.LockedOut -> {
+                                                SensitiveBuffer.wipe(pendingPinChars)
+                                                errorMsg = "Locked out (${res.remainingSeconds}s)."
+                                            }
                                         }
                                     }
                                 },
-                                onError = { msg -> if (msg != "Cancelled") errorMsg = msg }
+                                onError = { msg ->
+                                    SensitiveBuffer.wipe(pendingPinChars)
+                                    if (msg != "Cancelled") errorMsg = msg
+                                }
                             )
                         },
-                        onFailure = { errorMsg = "Biometric key unavailable; enter vault password." }
+                        onFailure = {
+                            SensitiveBuffer.wipe(pendingPinChars)
+                            scope.launch { container.securityRepository.markBiometricInvalidated() }
+                            bioAvailable = false
+                            errorMsg = "Biometric key invalidated; enter 6-digit PIN or recover in app."
+                        }
                     )
+                } else {
+                    SensitiveBuffer.wipe(pendingPinChars)
                 }
             }
         }
@@ -252,9 +294,9 @@ class AutofillAuthActivity : AppCompatActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Enter 4-digit Cards PIN", color = colors.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Enter 6-digit Cards PIN", color = colors.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                         StillPinDotsRow(
-                            length = 4,
+                            length = CardsPinManager.CARDS_PIN_LENGTH,
                             filled = cardsPinInput.length,
                             errorTrigger = cardsPinErrorTrigger,
                             isError = errorMsg != null
@@ -264,11 +306,11 @@ class AutofillAuthActivity : AppCompatActivity() {
                         }
                         StillSecureKeypad(
                             onDigit = { ch ->
-                                if (cardsPinInput.length < 4) {
+                                if (cardsPinInput.length < CardsPinManager.CARDS_PIN_LENGTH) {
                                     val next = cardsPinInput + ch
                                     cardsPinInput = next
                                     errorMsg = null
-                                    if (next.length == 4) {
+                                    if (next.length == CardsPinManager.CARDS_PIN_LENGTH) {
                                         val vmk = pendingTempVmk
                                         if (vmk != null) {
                                             val pinChars = next.toCharArray()
@@ -295,10 +337,15 @@ class AutofillAuthActivity : AppCompatActivity() {
                                                         cardsPinErrorTrigger++
                                                         errorMsg = "Cooldown · ${outcome.remainingSeconds}s"
                                                     }
-                                                    CardsPinUnlockOutcome.NotConfigured -> {
+                                                    CardsPinUnlockOutcome.NotConfigured,
+                                                    CardsPinUnlockOutcome.LegacyPinUpgradeRequired -> {
                                                         SensitiveBuffer.wipe(vmk)
                                                         pendingTempVmk = null
                                                         loadCardsFrom(unlockedTempRepo ?: container.vaultRepository)
+                                                    }
+                                                    CardsPinUnlockOutcome.HardwareSecretUnavailable -> {
+                                                        cardsPinErrorTrigger++
+                                                        errorMsg = "Hardware secret unavailable"
                                                     }
                                                 }
                                                 SensitiveBuffer.wipe(pinChars)
@@ -313,52 +360,83 @@ class AutofillAuthActivity : AppCompatActivity() {
                     }
                 }
             } else if (!isAuthenticated) {
-                StillSurfaceCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StillSurfaceCard(padding = 16.dp, extruded = true) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                         Text(
-                            text = if (awaitingPasswordAfterBio) {
-                                "Maximum Mode Step 2 of 2 · Enter Vault Password"
+                            text = if (awaitingPinAfterBio) {
+                                "Biometric verified · Enter 6-digit PIN"
                             } else {
-                                "Biometric or Vault Password required before autofilling"
+                                "Unlock with 6-digit PIN or Biometric"
                             },
                             color = colors.ink,
-                            fontSize = 14.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold
                         )
-                        StillSecretOutlinedField(
-                            value = passwordInput,
-                            onValueChange = { passwordInput = it },
-                            label = "Vault Password",
-                            modifier = Modifier.fillMaxWidth()
+                        StillPinDotsRow(
+                            length = 6,
+                            filled = loginPinInput.length,
+                            errorTrigger = loginPinErrorTrigger,
+                            isError = errorMsg != null
                         )
                         if (errorMsg != null) {
                             Text(errorMsg!!, color = colors.crimson, fontSize = 12.sp)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (bioAvailable && !awaitingPinAfterBio) {
                             StillSecondaryButton(
-                                text = "Biometric",
+                                text = "Verify Biometric",
+                                glyph = StillGlyph.BIOMETRIC,
                                 onClick = { promptBiometricUnlock() },
-                                modifier = Modifier.weight(1f)
-                            )
-                            StillPrimaryButton(
-                                text = "Verify",
-                                onClick = {
-                                    val chars = passwordInput.toCharArray()
-                                    passwordInput = ""
-                                    scope.launch {
-                                        val res = container.securityRepository.unlockGate2WithPassword(chars, pendingHwSecret)
-                                        SensitiveBuffer.wipe(chars)
-                                        SensitiveBuffer.wipe(pendingHwSecret)
-                                        pendingHwSecret = null
-                                        when (res) {
-                                            is Gate2UnlockResult.UnlockedReal -> completeGate2Unlock(res.vaultMasterKey)
-                                            else -> errorMsg = "Incorrect credentials."
-                                        }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
+                        StillSecureKeypad(
+                            onDigit = { ch ->
+                                if (loginPinInput.length < 6) {
+                                    val next = loginPinInput + ch
+                                    loginPinInput = next
+                                    errorMsg = null
+                                    if (next.length == 6) {
+                                        val pinChars = next.toCharArray()
+                                        loginPinInput = ""
+                                        scope.launch {
+                                            when (val res = container.securityRepository.unlockWithPin(pinChars, pendingBioSecret)) {
+                                                is PinUnlockResult.UnlockedReal -> {
+                                                    SensitiveBuffer.wipe(pinChars)
+                                                    SensitiveBuffer.wipe(pendingBioSecret)
+                                                    pendingBioSecret = null
+                                                    completeVaultUnlock(res.vaultMasterKey)
+                                                }
+                                                PinUnlockResult.NeedBiometricSecondFactor -> {
+                                                    promptBiometricUnlock(pendingPinChars = pinChars)
+                                                }
+                                                is PinUnlockResult.Failed -> {
+                                                    SensitiveBuffer.wipe(pinChars)
+                                                    loginPinErrorTrigger++
+                                                    errorMsg = if (res.lockoutSeconds > 0L) "Cooldown · ${res.lockoutSeconds}s" else "Incorrect PIN"
+                                                }
+                                                is PinUnlockResult.LockedOut -> {
+                                                    SensitiveBuffer.wipe(pinChars)
+                                                    loginPinErrorTrigger++
+                                                    errorMsg = "Cooldown · ${res.remainingSeconds}s"
+                                                }
+                                                else -> {
+                                                    SensitiveBuffer.wipe(pinChars)
+                                                    loginPinErrorTrigger++
+                                                    errorMsg = "Unlock unavailable; open BxB app to recover."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            onBackspace = { if (loginPinInput.isNotEmpty()) loginPinInput = loginPinInput.dropLast(1) },
+                            onBiometricShortcut = if (bioAvailable && !awaitingPinAfterBio) ({ promptBiometricUnlock() }) else null,
+                            onClearAll = if (!bioAvailable || awaitingPinAfterBio) ({ loginPinInput = "" }) else null
+                        )
                     }
                 }
             } else {

@@ -139,3 +139,11 @@ Derived from `docs/design-reference/stitch_blackbox_offline_vault_app/bxb_archiv
 - **A14 (Verified BIN Data & Per-Network Lengths)**: Zero BIN rows of unknown licence (`DATA_LICENSES.md` provenance or minimal verified set marked `"limited coverage"`); per-network card lengths (Visa 13/16/19, Amex 15, Diners 14–19, others 16–19); UnionPay and unknown networks warn instead of blocking on Luhn failure.
 - **A15 (Honest UI Statuses)**: Remove every fake/static status (`"verified"`, `"hash"`, `"attestation"`, `"enclave signed"`, `"ATM safe"`, `"forex"` toggles, `"re-keyed 2h ago"`); render only measured or user-entered values.
 - **A16 (Private Repo & History Secret Scan)**: Keep the GitHub repo private until sale decision and scan Git history for secrets before any push.
+- **A17 (6-Digit PIN & Biometric Only Login)**: Login is 6-digit PIN or biometric only (`Fast`: PIN OR biometric; `Strict`: PIN AND biometric). Remove Vault Password from login and onboarding (keep one-time legacy migration/reset). Key Slots `P/B/R` per `docs/spec/ANIMATION_BIBLE_V6.md` §5; `BIOMETRIC_STRONG` key enforces `setInvalidatedByBiometricEnrollment(true)`; on invalidation require PIN and re-enrol. Separate **6-digit** Cards PIN must differ from login PIN and derives `K_cards` with `S_hw`. Never claim BxB stores fingerprints.
+- **A18 (Animation Bible Motion)**: Follow `docs/spec/ANIMATION_BIBLE_V6.md` §2 (`dampingRatio = 1f`, no overshoot, interruptible, reduce-motion fallback, zero blur/glow).
+- **A19 (`Modifier.plunk`)**: Buttons/keycaps use `Modifier.plunk` (`70 ms` in, `220 ms` out, `3.dp -> 1.dp` edge, zero ripple).
+- **A20 (Haptic Choreography)**: Use `VibrationEffect` primitives with fallbacks; `VIBRATE` is allowed in `verify_offline.sh`.
+- **A21 (V6 Pre-Authorised Libraries)**: `graphics-shapes`, `media3`, `tink-android`, `ui-test-junit4`, `benchmark`, `roborazzi`/`paparazzi`, `core-splashscreen`. Not authorised: Lottie, Rive, any network library.
+- **A22 (Frame & Startup Gates)**: Cold start to PIN `<= 1.2 s`, `p95` frame time `<= 16.6 ms`, `<= 3%` jank.
+- **A23 (Proof Artifacts)**: Every phase stores screen recording, sampled frames, and goldens/stats in `docs/proof/`.
+- **A24 (Native Stack & Theme)**: Stack stays Kotlin + Jetpack Compose; theme stays Archival Paper; no network features; no Flutter.

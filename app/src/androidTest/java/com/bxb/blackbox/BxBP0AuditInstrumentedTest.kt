@@ -15,8 +15,10 @@ import com.bxb.core.crypto.AuthSecurityMode
 import com.bxb.core.crypto.BxBStreamCipher
 import com.bxb.core.crypto.CardsPinManager
 import com.bxb.core.crypto.CardsPinUnlockOutcome
-import com.bxb.core.crypto.Gate2UnlockResult
+import com.bxb.core.crypto.KeystoreHardwareSecretProvider
 import com.bxb.core.crypto.KeystoreManager
+import com.bxb.core.crypto.PinUnlockResult
+import com.bxb.core.crypto.RecoveryUnlockResult
 import com.bxb.core.crypto.SensitiveBuffer
 import com.bxb.core.crypto.TinkPreferencesStore
 import com.bxb.core.crypto.VaultSecurityRepository
@@ -81,85 +83,84 @@ class BxBP0AuditInstrumentedTest {
         runBlocking {
             val prefs = TinkPreferencesStore(context)
             prefs.wipeAll()
-        val secRepo = VaultSecurityRepository(context, KeystoreManager(context), prefs)
-        val fastParams = Argon2Params(
-            memoryKib = Argon2Params.MIN_MEMORY_KIB,
-            iterations = Argon2Params.MIN_ITERATIONS,
-            parallelism = 1
-        )
-        val kdf = com.bxb.core.crypto.Argon2KeyDeriver()
-
-        val setupVmk = com.bxb.core.crypto.AesGcmCipher.generateRandomKey256()
-        val gate2Pw = "AuditRealPass!99".toCharArray()
-        val decoyPw = "AuditDecoyPass!11".toCharArray()
-
-        val realSalt = kdf.generateSalt(16)
-        val realKek = kdf.deriveKey256(gate2Pw, realSalt, fastParams)
-        val sealedReal = com.bxb.core.crypto.AesGcmCipher.encrypt(realKek, setupVmk, "bxb.std.v2".toByteArray())
-        SensitiveBuffer.wipe(realKek)
-
-        prefs.saveMetadata(
-            com.bxb.core.crypto.VaultSecurityMetadata(
-                schemaVersion = 2,
-                isOnboarded = true,
-                authSecurityMode = AuthSecurityMode.STANDARD,
-                argon2Params = fastParams,
-                gate1PinHash = kdf.hashSecretForStorage("135791".toCharArray(), fastParams),
-                gate2SaltB64 = java.util.Base64.getEncoder().encodeToString(realSalt),
-                gate2SlotIvB64 = java.util.Base64.getEncoder().encodeToString(sealedReal.iv),
-                gate2SlotCipherB64 = java.util.Base64.getEncoder().encodeToString(sealedReal.ciphertext),
-                biometricEnabled = false
+            val keystore = KeystoreManager(context)
+            val hwProvider = KeystoreHardwareSecretProvider(keystore, prefs)
+            val fastParams = Argon2Params(
+                memoryKib = Argon2Params.MIN_MEMORY_KIB,
+                iterations = Argon2Params.MIN_ITERATIONS,
+                parallelism = 1
             )
-        )
-        secRepo.configureGhostVault(decoyPw.copyOf())
+            val secRepo = VaultSecurityRepository(
+                context = context,
+                keystoreManager = keystore,
+                preferencesStore = prefs,
+                hwSecretProvider = hwProvider
+            )
 
-        val ghostUnlock = secRepo.unlockGate2WithPassword(decoyPw.copyOf())
-        assertTrue(ghostUnlock is Gate2UnlockResult.UnlockedGhost)
-        val realUnlock = secRepo.unlockGate2WithPassword(gate2Pw.copyOf())
-        assertTrue(realUnlock is Gate2UnlockResult.UnlockedReal)
+            val loginPin = "135791".toCharArray()
+            val decoyPin = "654321".toCharArray()
+            val recCode = "AUDT-2345-6789-JKLM".toCharArray()
 
-        val repo = VaultRepository(context)
-        repo.openGhostVault((ghostUnlock as Gate2UnlockResult.UnlockedGhost).ghostVaultKey)
-        val ghostItems = repo.getAllItemsFull()
-        assertTrue(ghostItems.isNotEmpty())
-        assertFalse(ghostItems.any { it.tier0And1Values["number"] == "4111111111111111" })
+            val setupVmk = secRepo.setupVaultWithPin(
+                pin = loginPin.copyOf(),
+                securityMode = AuthSecurityMode.STANDARD,
+                biometricEncryptCipher = null,
+                recoveryCode = recCode.copyOf(),
+                calibrateKdf = false
+            )
+            secRepo.configureGhostVault(decoyPin.copyOf())
 
-        val vmk = (realUnlock as Gate2UnlockResult.UnlockedReal).vaultMasterKey
-        repo.openRealVault(vmk)
+            val ghostUnlock = secRepo.unlockWithPin(decoyPin.copyOf())
+            assertTrue(ghostUnlock is PinUnlockResult.UnlockedGhost)
+            val realUnlock = secRepo.unlockWithPin(loginPin.copyOf())
+            assertTrue(realUnlock is PinUnlockResult.UnlockedReal)
+            assertArrayEquals(setupVmk, (realUnlock as PinUnlockResult.UnlockedReal).vaultMasterKey)
 
-        // Cards-only PIN isolation check (K_cards)
-        val cardsPinMgr = CardsPinManager(prefs)
-        val cardsKey = cardsPinMgr.setupPin("4829".toCharArray(), vmk)
-        repo.unlockCardsSection(cardsKey)
-        val cardId = repo.saveItem(
-            draft = VaultItem(
-                templateId = "credit_card",
-                category = VaultGroupCategory.CARDS,
-                subsection = "Credit",
-                title = "Audit HDFC Credit",
-                issuer = "HDFC Bank",
-                maskedSubtitle = "•••• 0008",
-                tier0And1Values = mapOf("holder" to "AUDIT HOLDER", "expiry" to "12/30")
-            ),
-            tier2Plaintexts = mapOf("cvv" to "912".toCharArray())
-        )
-        repo.lockCardsSection()
-        assertFalse(repo.isCardsSectionUnlocked.value)
-        val lockedCard = repo.getItem(cardId)!!
-        var sealedBlocked = false
-        try {
-            repo.decryptTier2Chars(cardId, "cvv", lockedCard.sealedTier2Values.getValue("cvv"))
-        } catch (_: IllegalStateException) {
-            sealedBlocked = true
-        }
-        assertTrue("Locked Cards section must block CVV reveal", sealedBlocked)
-        val pinRes = cardsPinMgr.verifyPin("4829".toCharArray(), vmk)
-        assertTrue(pinRes is CardsPinUnlockOutcome.Unlocked)
-        repo.unlockCardsSection((pinRes as CardsPinUnlockOutcome.Unlocked).cardsSectionKey)
-        val revealedCvv = repo.decryptTier2Chars(cardId, "cvv", lockedCard.sealedTier2Values.getValue("cvv"))
-        assertEquals("912", String(revealedCvv))
-        SensitiveBuffer.wipe(revealedCvv)
-        repo.deleteItem(cardId)
+            val recUnlock = secRepo.recoverVmkWithRecoveryCode(recCode.copyOf())
+            assertTrue(recUnlock is RecoveryUnlockResult.UnlockedReal)
+
+            val repo = VaultRepository(context)
+            repo.openGhostVault((ghostUnlock as PinUnlockResult.UnlockedGhost).ghostVaultKey)
+            val ghostItems = repo.getAllItemsFull()
+            assertTrue(ghostItems.isNotEmpty())
+            assertFalse(ghostItems.any { it.tier0And1Values["number"] == "4111111111111111" })
+
+            val vmk = realUnlock.vaultMasterKey
+            repo.openRealVault(vmk)
+
+            // 6-digit Cards-only PIN isolation + Keystore S_hw check (A10 + A17)
+            val cardsPinMgr = CardsPinManager(prefs, hwProvider)
+            val cardsKey = cardsPinMgr.setupPin("482913".toCharArray(), vmk)
+            repo.unlockCardsSection(cardsKey)
+            val cardId = repo.saveItem(
+                draft = VaultItem(
+                    templateId = "credit_card",
+                    category = VaultGroupCategory.CARDS,
+                    subsection = "Credit",
+                    title = "Audit HDFC Credit",
+                    issuer = "HDFC Bank",
+                    maskedSubtitle = "•••• 0008",
+                    tier0And1Values = mapOf("holder" to "AUDIT HOLDER", "expiry" to "12/30")
+                ),
+                tier2Plaintexts = mapOf("cvv" to "912".toCharArray())
+            )
+            repo.lockCardsSection()
+            assertFalse(repo.isCardsSectionUnlocked.value)
+            val lockedCard = repo.getItem(cardId)!!
+            var sealedBlocked = false
+            try {
+                repo.decryptTier2Chars(cardId, "cvv", lockedCard.sealedTier2Values.getValue("cvv"))
+            } catch (_: IllegalStateException) {
+                sealedBlocked = true
+            }
+            assertTrue("Locked Cards section must block CVV reveal", sealedBlocked)
+            val pinRes = cardsPinMgr.verifyPin("482913".toCharArray(), vmk)
+            assertTrue(pinRes is CardsPinUnlockOutcome.Unlocked)
+            repo.unlockCardsSection((pinRes as CardsPinUnlockOutcome.Unlocked).cardsSectionKey)
+            val revealedCvv = repo.decryptTier2Chars(cardId, "cvv", lockedCard.sealedTier2Values.getValue("cvv"))
+            assertEquals("912", String(revealedCvv))
+            SensitiveBuffer.wipe(revealedCvv)
+            repo.deleteItem(cardId)
 
         val noteId = repo.saveItem(
             VaultItem(

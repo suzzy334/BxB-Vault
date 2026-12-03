@@ -20,9 +20,9 @@ private val Context.bxbKeepPrefsStore: DataStore<Preferences> by preferencesData
 
 @Serializable
 enum class AuthSecurityMode {
-    /** Both Vault Password AND Class 3 Hardware Biometric CryptoObject required. */
+    /** Strict mode: 6-digit PIN AND Class 3 Biometric CryptoObject required. */
     MAXIMUM,
-    /** Either Vault Password OR Class 3 Hardware Biometric can unwrap VMK. */
+    /** Fast mode (default): 6-digit PIN OR Class 3 Biometric unlocks VMK. */
     STANDARD
 }
 
@@ -47,22 +47,36 @@ data class VaultSecurityMetadata(
     val isOnboarded: Boolean = false,
     val authSecurityMode: AuthSecurityMode = AuthSecurityMode.STANDARD,
     val argon2Params: Argon2Params = Argon2Params(memoryKib = 65_536, iterations = 3, parallelism = 1),
+    // Hardware-bound secret S_hw sealed under non-exportable Keystore key (A17)
+    val hwSecretIvB64: String? = null,
+    val hwSecretCipherB64: String? = null,
+    // Slot P: 6-digit Login PIN verifier + HKDF(Argon2id(PIN) || S_hw) wrapped VMK
+    val pinVerifierHash: String? = null,
+    val pinSaltB64: String? = null,
+    val pinSlotIvB64: String? = null,
+    val pinSlotCipherB64: String? = null,
+    val pinCompositeSaltB64: String? = null,
+    // Legacy v1/v2 slots retained strictly for one-time migration to v3 PIN+Biometric slots
     val gate1PinHash: String? = null,
     val gate2SaltB64: String? = null,
     val gate2SlotIvB64: String? = null,
     val gate2SlotCipherB64: String? = null,
     val compositeSaltB64: String? = null,
+    // Slot B: Class 3 Hardware Biometric CryptoObject slot
     val biometricEnabled: Boolean = false,
     val biometricSlotIvB64: String? = null,
     val biometricSlotCipherB64: String? = null,
+    val biometricInvalidated: Boolean = false,
+    // Slot R: 20-char offline Recovery Code slot
     val recoverySaltB64: String? = null,
     val recoverySlotIvB64: String? = null,
     val recoverySlotCipherB64: String? = null,
-    // Dedicated 4-digit Cards-Only Section PIN Gate (K_cards cryptographic wrap)
+    // Dedicated 6-digit Cards-Only Section PIN Gate (K_cards with S_hw + VMK, must differ from login PIN)
     val cardsPinHash: String? = null,
     val cardsPinSaltB64: String? = null,
     val cardsKeySlotIvB64: String? = null,
     val cardsKeySlotCipherB64: String? = null,
+    val cardsKeyFormatVersion: Int = 2,
     val cardsPinFailedAttempts: Int = 0,
     val cardsPinLockoutAnchorMs: Long = 0L,
     val cardsPinLockoutDurationMs: Long = 0L,
@@ -73,6 +87,7 @@ data class VaultSecurityMetadata(
     val ghostDbSaltB64: String? = null,
     val ghostDbSlotIvB64: String? = null,
     val ghostDbSlotCipherB64: String? = null,
+    val ghostUsesHwSecret: Boolean = false,
     val stillThemeMode: StillThemeMode = StillThemeMode.LIGHT,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.IMMEDIATE,
     val lockOnScreenOff: Boolean = true,

@@ -11,23 +11,21 @@
 ---
 
 ## Phase Checklist
-- [x] **Constitution Amendments (A1–A16 + Stop-Loss Rules)** (`BXB_MASTER_SPEC.md`, `BXB_RULES.md`)
-- [x] **P0**: Stabilise, Feature Audit, Airgap Sheet & De-clutter (`docs/V5_BASELINE.md`)
-- [ ] **P1**: Data Foundation — Sections, Subsections, Room Migration, Region Engine & Canonical Fields
-- [ ] **P2**: Format Catalogue — India Full §7.6, Universal Parsers, US/UK/UAE, Validators & Fixtures
-- [ ] **P3**: Replica Renderer & Cards Wallet Fan Deck
-- [ ] **P4**: Scan-to-Card Pipeline & Proof Screen
-- [ ] **P5**: `+` Flow, Section Manager & `.bxbpack`
-- [ ] **P6**: The Sealing Ceremony, Home Cabinet & Pigment Motion UX
-- [ ] **P7**: Settings Screen & Calibration Harness + Wizard
-- [ ] **P8**: Hardening, Security Sweep, Docs & Final §8.6 Report
+- [x] **Constitution Amendments (A1–A24 + Stop-Loss Rules)** (`BXB_MASTER_SPEC.md`, `BXB_RULES.md`, `docs/spec/ANIMATION_BIBLE_V6.md`)
+- [x] **P0 / V0**: Stabilise, Feature Audit, Airgap Sheet & De-clutter (`docs/V5_BASELINE.md`)
+- [ ] **V1**: New Login — 6-digit PIN + Biometric Only (`A17`), Key Slots P/B/R + `S_hw`, `Modifier.plunk`, AN-04 Dots, Haptics (`A18–A20`) *(code + JVM 35/35 + lint + release gates PASS; on-device `BxBV1ComposeAuthTest` + `docs/proof/v1/` blocked by host `1.3 GiB` free disk / unstable `Pixel_10_Pro` API 37 preview)*
+- [ ] **V2**: Logo Stamp-Forge (AN-01), Opening Seal (AN-02), Unseal (AN-03)
+- [ ] **P1 / V3**: Data Foundation (`Section`/`Subsection`, Room migration, Region Engine, Canonical Fields) & Home Cabinet + `+` Sheet
+- [ ] **P2–P4 / V4–V5**: Format Catalogue, Cards Wallet Fan Deck (`Pile→Deal→Pager→Focus→Detail→Flip`), Digital-Twin Replicas & Scan-to-Card
+- [ ] **V6**: Media, Files, Crypto, Notes, Transfer Animation, Compact Settings & Calibration
+- [ ] **V7**: Hardening, Performance Benchmarks, Play Packaging (`targetSdk >= 36`) & Final `§8.6` Report
 
 ---
 
 ## Decisions & Notes Log
 - **2026-12-02**: Extracted complete 393-line v5 build specification into session plan; verified workspace Git repository inside `BxB/`. Proceeding phase-by-phase per owner standing approval (§1).
 - **2026-12-02 (P0 Closure)**:
-  - Migrated active workspace from iCloud-synced `~/Documents/Kumbh/BxB` to **`/Users/srinathchalla/Developer/BxB`** and configured `gradle.properties` for 8 GB host RAM (`-Xmx2g`, `workers.max=2`, `parallel=false`, `caching=true`). Always build and commit from `/Users/srinathchalla/Developer/BxB` with the emulator stopped (`0` QEMU processes while Gradle runs).
+  - Migrated active workspace from iCloud-synced `~/Documents/Kumbh/BxB` to **`~/Developer/BxB`** and configured `gradle.properties` for 8 GB host RAM (`-Xmx2g`, `workers.max=2`, `parallel=false`, `caching=true`). Always build and commit from `~/Developer/BxB` with the emulator stopped (`0` QEMU processes while Gradle runs).
   - Fixed P0 root causes: `StrictMode.DiskReadViolation` on unlock/lock (`VaultSessionCoordinator.kt`, `VaultReminderWorker.kt`), Home `0 ITEMS · 0 KB` unlock hydration race (`VaultRepository.kt`), ZXing `BarcodeGenerator` main-thread `Charset` disk reads (`ItemDetailViewModel.kt`, `TransferScreens.kt`), rebuilt 5-row live `AirgapAudit` sheet (`StillComponents.kt`), and trimmed `-10,585 B` of promotional/unused code & `411111 Sample Test Issuer` rows (`docs/V5_BASELINE.md`).
   - Gate evidence: JVM tests `33/33` PASS across all 7 targets (`app` consumer `5/5`, `app` enterprise `5/5`, `core-cards` `7/7`, `core-crypto` `9/9`, `core-vault` `5/5`, `feature-nfc` `1/1`, `feature-scan` `1/1`); `lintConsumerDebug` `0` errors / `1` warning (`OldTargetApi: targetSdk = 35` deferred to **A13**); `./tools/verify_offline.sh` PASSED; Release DEX scan `CLEAN_ZERO` for `DebugSecureWindowOverride` & specimen fixtures; `BxBP0AuditInstrumentedTest` **`5/5` PASS (`32.503 s`)** on settled `Pixel_10_Pro` (`-gpu host`, pre-compiled debug APKs); pinned Monkey `20,000/20,000` PASS (`0` BxB crashes/ANRs/StrictMode; logged **`emulator unstable (Android 17 preview)`** on unpinned OS ANRs).
   - **A10 Audit Finding**: `CardsPinManager` today enforces a 4-digit PIN (`PIN_ARGON2_PARAMS`: `32 MiB`, `2` iters) and derives `K_cards = HkdfSha256.deriveCardsSectionKey(vmk, pinSecret)` using `vmk || Argon2id(PIN)` without binding a non-exportable Android Keystore secret directly. Deferred implementation to P1 per Stop-Loss Rule 7.
@@ -47,15 +45,37 @@ NEXT PHASE READY: yes
 
 ---
 
-## P1 Resume Steps (Start Here Next Session)
-1. **Work ONLY in `/Users/srinathchalla/Developer/BxB`** (never inside `~/Documents/Kumbh/BxB`). Ensure **no emulator is running** before invoking any Gradle build (`Stop-Loss Rule 4`). Read `docs/V5_PROGRESS.md`, `BXB_MASTER_SPEC.md`, and `BXB_RULES.md` first.
-2. **A10 Cryptographic Upgrade First (`:core-crypto` & `:app`)**:
-   - Upgrade `CardsPinManager` (`core-crypto`) + keypad UI (`CardsPinGateScreen.kt` / settings change-PIN flow) to require **>= 6 digits** (`pin.size >= 6` or fixed 6-digit gate per A10).
-   - Bind `K_cards` to **both** `Argon2id(PIN)` and a non-exportable Android Keystore hardware secret (alongside `vmk` domain binding via `HkdfSha256`) and verify Keystore-unavailable JVM unit test injection + on-device roundtrip.
-   - Update `docs/THREAT_MODEL.md` to state honestly that the Cards PIN deters casual access on an unlocked phone and is not the primary cryptographic layer.
-3. **P1 Data Foundation (`:core-vault` & `:core-cards`)**:
+- **2026-12-03 (V1 Implementation & Gate)**:
+  - Saved `docs/spec/ANIMATION_BIBLE_V6.md`, amended `BXB_MASTER_SPEC.md` and `BXB_RULES.md` with **A17–A24**, and updated `docs/THREAT_MODEL.md` & `docs/CRYPTO_SPEC.md` for `A10`/`A17` (`S_hw` Keystore device secret + 6-digit PIN slots `P`/`B`/`R` + `setInvalidatedByBiometricEnrollment(true)` + OS biometric ownership + separate 6-digit Cards PIN).
+  - Upgraded `:core-crypto` & `:core-vault`: `Argon2Calibrator` (`600..900 ms`, `>= 64 MiB`), `KeystoreManager` (`bxb_hw_device_secret_v1`, StrongBox/TEE fallback, `setUnlockedDeviceRequired(true)` API 28+), `HkdfSha256` domain keys (`bxb.slot.pin.v3`, `bxb.slot.pin.strict.v3`, `bxb.cards.section.pin.v2`), `TinkPreferencesStore` (`schemaVersion = 3`), `CardsPinManager` (6-digit Cards PIN != Login PIN + `S_hw` + legacy 4-digit upgrade), and `VaultSecurityRepository` (password-free `setupVaultWithPin`, Fast/Strict `unlockWithPin`, 6-digit Ghost PIN, `30s@5` / `300s@8` lockout, biometric slot unwrap/invalidation/re-enable, recovery slot `R`, legacy password migration).
+  - Upgraded `:app`: `StillHaptics.kt` (`AN-18` `VibrationEffect.Composition` primitives + API 26–29 fallbacks), `StillTheme.kt` (`EaseStill`, `stiffSpring`, `LocalReduceMotion`), `Modifier.plunk` & `StillPinDotsRow` (`AN-04` fill/shake/crimson/sage) in `StillComponents.kt`, unified `PinLoginScreen` + 3-step password-free `OnboardingScreen` + `LegacyVaultMigrationScreen` + `AuthViewModel` + `VaultSessionCoordinator`, 6-digit `CardsPinGateScreen`/`CardsPinViewModel`, and `AutofillAuthActivity` (`A17` alignment).
+  - Added BOM-managed `androidx-compose-ui-test-junit4` / `manifest` (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `THIRD_PARTY_LICENSES.md`) and `BxBV1ComposeAuthTest.kt` (4 manual-clock `mainClock.autoAdvance = false` + `320 dp / 1.3x` font-scale layout tests).
+  - **Device / Emulator Blocker (Stop-Loss Rule 5)**: `adb devices` reported `0` physical phones attached; host `/` has `1.3 GiB` free (`228 GiB` total, `195 GiB` used) and `8192 MiB` RAM vs `16384 MiB` recommended for `Pixel_10_Pro` (`android-37.0` preview, only local AVD). Earlier runs stalled/faulted (`Performing Streamed Install` / `adb protocol fault` behind host proxy / swap freeze); latest proxy-free attempt exited immediately with `FATAL | Your device does not have enough disk space to run avd: Pixel_10_Pro`. Therefore `BxBV1ComposeAuthTest`, on-device Keystore `S_hw` / `BIOMETRIC_STRONG` runtime validation, and `docs/proof/v1/` screen/video proof remain **unverified on device**.
+
+### §8.6 V1 Summary
+```text
+PHASE: V1 New Login (6-digit PIN + Biometric A17, Key Slots P/B/R + S_hw, Plunk & AN-04/AN-18)
+CHANGED: BXB_MASTER_SPEC.md, BXB_RULES.md, THIRD_PARTY_LICENSES.md, gradle/libs.versions.toml, app/build.gradle.kts, app/src/main/baseline-prof.txt, app/src/androidTest/java/com/bxb/blackbox/BxBP0AuditInstrumentedTest.kt, app (MainActivity, AutofillAuthActivity, VaultSessionCoordinator, AuthViewModel, CardsPinViewModel, ItemDetailViewModel, OnboardingAndAuthScreens, CardsPinGateScreen, VaultHomeScreen, StillComponents, StillTheme), core-crypto (Argon2Kdf, CardsPinManager, HkdfSha256, KeystoreManager, TinkPreferencesStore, VaultSecurityRepository, CoreCryptoUnitTest), core-vault (BxBCoreSdk), docs (CRYPTO_SPEC.md, THREAT_MODEL.md, V5_BASELINE.md, V5_PROGRESS.md)
+DELETED: Vault password login/creation flow from Onboarding & AutofillAuthActivity; legacy 4-digit Cards PIN default; hardcoded 150-350 ms Argon2 calibration ceiling
+ADDED: docs/spec/ANIMATION_BIBLE_V6.md, app/src/main/java/com/bxb/blackbox/ui/still/StillHaptics.kt, app/src/androidTest/java/com/bxb/blackbox/BxBV1ComposeAuthTest.kt, Keystore bxb_hw_device_secret_v1 (S_hw), Key Slots P/B/R (schemaVersion = 3), Modifier.plunk + AN-04 dot animations + AN-18 haptics, BOM-managed androidx-compose-ui-test-{junit4,manifest} (zero new network libs or permissions)
+TESTS: 35/35 JVM unit tests PASS (app consumer 5/5, app enterprise 5/5, core-cards 7/7, core-crypto 11/11, core-vault 5/5, feature-nfc 1/1, feature-scan 1/1); lintConsumerDebug 0 errors / 1 OldTargetApi warning; ./tools/verify_offline.sh PASS; Release A6 DEX scan CLEAN_ZERO; BxBP0AuditInstrumentedTest + BxBV1ComposeAuthTest compiled into app-consumer-debug-androidTest.apk — NOT EXECUTED ON DEVICE (Pixel_10_Pro API 37 emulator FATAL insufficient disk space on host 1.3 GiB free + prior adb protocol fault; 0 physical devices attached)
+SECURITY IMPACT: Better on JVM design/tests — removes password friction while binding PIN + Cards PIN to S_hw + Argon2id (600-900 ms) + OS BIOMETRIC_STRONG invalidation and enforcing Cards PIN != Login PIN; on-device Android Keystore StrongBox/TEE + BiometricPrompt behavior remains unverified on hardware/emulator
+APK SIZE / STARTUP: consumer arm64-v8a release 19,567,262 B (universal 56,138,320 B); enterprise arm64-v8a release 19,521,870 B (universal 56,092,928 B); startup/jank benchmark UNVERIFIED (no running device/emulator)
+OPEN QUESTIONS / RISKS: (1) On-device Compose clock tests (BxBV1ComposeAuthTest) & docs/proof/v1/ (v1_login.mp4, sampled frames, gfxinfo.txt, PNG goldens) NOT captured due to 1.3 GiB host free disk & API 37 preview emulator instability; (2) Android API 26/30/34/35 matrix, Keystore StrongBox vs TEE fallback, BiometricPrompt enrollment invalidation, and real device frame timing remain unverified; (3) user IDE workspace still needs switching from iCloud ~/Documents/Kumbh/BxB to ~/Developer/BxB
+NEXT PHASE READY: partial — close V1 on-device proof first before advancing to V2
+```
+
+---
+
+## V1 Proof Completion & V2 Resume Steps (Start Here Next Session)
+1. **Work ONLY in `~/Developer/BxB`** with `0` QEMU processes running during Gradle builds (`Stop-Loss Rule 4`). Ensure Android Studio opens `~/Developer/BxB` instead of `~/Documents/Kumbh/BxB`.
+2. **Close V1 Device Proof First (before starting V2)**:
+   - Connect a physical Android device via USB (`adb devices`) OR free `>= 10 GiB` host disk space and install a stable Google APIs API 35/36 system image.
+   - Install `app-consumer-arm64-v8a-debug.apk` and `app-consumer-debug-androidTest.apk`, run `BxBP0AuditInstrumentedTest,BxBV1ComposeAuthTest`, capture `docs/proof/v1/` (`v1_login.mp4`, `frames_%03d.png`, `gfxinfo.txt`, screenshots), inspect visually, and mark `[x] **V1**` in `docs/V5_PROGRESS.md`.
+3. **V2 Scope (after V1 device proof passes)**:
+   - Implement **AN-01 Stamp-Forge** logo (~1.6 s) in shared composable canvas, **AN-02 Opening Seal** ceremony (`<= 3.5 s` cold start / `0.8 s` warm, skippable after `400 ms`), and **AN-03 Unseal** (`1.1 s` full / `450 ms` re-unlock) with `LocalReduceMotion` fallbacks, manual-clock Compose tests (`0/25/50/75/100%`), cold-start-to-PIN macrobenchmark (`< 1.2 s`, `<= 16.6 ms` p95, `<= 3%` jank), and `docs/proof/v2/` artifacts.
+4. **Later — P1 / V3 Data Foundation (`:core-vault` & `:core-cards`)**:
    - Define Room entities `SectionEntity` and `SubsectionEntity`, add `sectionId` / `subsectionId` / `formatKey` / `countryCode` to items (`§5.1`), write `MIGRATION_3_4` preserving pre-v5 items without data loss, and seed the 10 built-in sections idempotently by `key`.
    - Enforce built-in non-deletability at all 3 layers (`§5.2`): no UI delete affordance, `BuiltInProtectedException` in `VaultRepository`, and SQLite `BEFORE DELETE` trigger `WHEN OLD.kind = 'BUILT_IN'` aborting raw deletes, each unit-tested.
    - Implement `RegionPack` loader/schema validator + canonical field mapper (`§7`) cleanly with zero placeholder/fake statuses (**A15**) and curated/licensed data sources (**A14**).
-4. **Verify P1 Gate**:
-   - Run full Gradle build/test/lint/offline gate with emulator OFF; then boot **stable API 35/36** (or pre-warmed physical phone via `adb -s <serial>`, falling back cleanly per Stop-Loss Rules 1–2 if using `Pixel_10_Pro`), run `3,000`-event `--throttle 100` Monkey gate + Room migration test, commit P1, and stop cleanly.
+   - Run full Gradle build/test/lint/offline gate with emulator OFF; then boot **stable API 35/36** (or physical phone via `adb -s <serial>`), run `3,000`-event `--throttle 100` Monkey gate + Room migration test, commit cleanly, and stop cleanly.

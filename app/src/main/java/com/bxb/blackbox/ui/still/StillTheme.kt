@@ -1,5 +1,8 @@
 package com.bxb.blackbox.ui.still
 
+import android.app.ActivityManager
+import android.content.Context
+import android.provider.Settings
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -9,8 +12,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -18,9 +25,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.bxb.blackbox.R
 import com.bxb.core.crypto.StillThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object StillMotion {
     val Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    val EaseStill = Easing
     val CinematicEase = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
     const val PRESS_MS = 70
     const val RELEASE_MS = 220
@@ -28,6 +38,12 @@ object StillMotion {
     const val SLIDE_MS = 340
     const val FRICTION_HOLD_MS = 850
     const val STAGGER_CHUNK_MS = 45
+    const val REDUCE_MOTION_MS = 160
+
+    fun <T> stiffSpring() = spring<T>(
+        dampingRatio = 1f,
+        stiffness = 380f
+    )
 
     fun <T> tactileSpring() = spring<T>(
         dampingRatio = 1f,
@@ -126,6 +142,7 @@ val StillLightColors = StillColors(
 )
 
 val LocalStillColors = staticCompositionLocalOf { StillLightColors }
+val LocalReduceMotion = staticCompositionLocalOf { false }
 
 val MonoTabularStyle = TextStyle(
     fontFamily = JetBrainsMonoFontFamily,
@@ -179,8 +196,21 @@ private val StillTypography = Typography(
 fun BxBStillTheme(
     @Suppress("UNUSED_PARAMETER") themeMode: StillThemeMode = StillThemeMode.LIGHT,
     brandAccentOverride: Color? = null,
+    reduceMotionOverride: Boolean? = null,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val lowRam = remember(context) {
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+    }
+    val reduceMotion by produceState(initialValue = reduceMotionOverride ?: lowRam, reduceMotionOverride, context) {
+        value = reduceMotionOverride ?: withContext(Dispatchers.IO) {
+            val scale = runCatching {
+                Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            }.getOrDefault(1f)
+            lowRam || scale == 0f
+        }
+    }
     val colors = if (brandAccentOverride != null) {
         StillLightColors.copy(accent = brandAccentOverride)
     } else {
@@ -200,7 +230,10 @@ fun BxBStillTheme(
         error = colors.crimson
     )
 
-    CompositionLocalProvider(LocalStillColors provides colors) {
+    CompositionLocalProvider(
+        LocalStillColors provides colors,
+        LocalReduceMotion provides reduceMotion
+    ) {
         MaterialTheme(
             colorScheme = materialScheme,
             typography = StillTypography,

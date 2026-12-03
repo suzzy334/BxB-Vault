@@ -1,6 +1,6 @@
 # BxB (Blackbox) v5 — Phase 0 Baseline & Audit (`P0`)
 
-**Repository Workspace:** `/Users/srinathchalla/Developer/BxB` (migrated out of iCloud-synced `~/Documents/Kumbh/BxB` to eliminate iCloud `* 2*` placeholder contention and Gradle `DirectorySnapshotter` hangs)  
+**Repository Workspace:** `~/Developer/BxB` (migrated out of iCloud-synced `~/Documents/Kumbh/BxB` to eliminate iCloud `* 2*` placeholder contention and Gradle `DirectorySnapshotter` hangs)  
 **Target Package:** `com.bxb.blackbox`  
 **Audit Date:** 2026-12-02  
 **Emulator Status Note:** `emulator unstable (Android 17 preview)` — local AVD `Pixel_10_Pro` (`android-37.0`, `arm64-v8a`, Google PlayStore image) only; see Runtime Sweep & Stop-Loss notes below.
@@ -87,7 +87,7 @@ Failing probes turn the affected row crimson with the measured failure reason. P
 1. **`StrictMode.DiskReadViolation` on Unlock / Lock** — moved `VaultReminderWorker.updateReminderFlag` off main thread (`withContext(Dispatchers.IO)` in `VaultSessionCoordinator.kt` `lockVault` and `commit = true` in `core-vault/src/main/java/com/bxb/core/vault/VaultReminderWorker.kt`).
 2. **Home Screen `0 ITEMS · 0 KB` Flash Race on Unlock** — `VaultRepository.openRealVault` & `openGhostVault` (`core-vault/src/main/java/com/bxb/core/vault/VaultRepository.kt`) now run inside `withContext(Dispatchers.IO)` and synchronously hydrate initial summaries via extracted `mapSummaries(...)` before calling `startObserving(db)`. Verified live (`3 ITEMS · 6 KB` on Frame 1 after Gate 2 unlock).
 3. **`StrictMode.DiskReadViolation` in ZXing `BarcodeGenerator` (`CharacterSetECI.<clinit>` / `Charset.isSupported`)** — moved `BarcodeGenerator.generatePassBarcode` onto `Dispatchers.Default` via `buildPassBarcode` in `ItemDetailViewModel.kt`, and moved `BarcodeGenerator.generateQrBitmap` into `produceState` + `withContext(Dispatchers.Default)` in `TransferScreens.kt`.
-4. **iCloud `Documents/` Gradle Hang & RAM Contention** — moved repository from `~/Documents/Kumbh/BxB` to `/Users/srinathchalla/Developer/BxB`, verified `0` `* 2*` duplicate files, and tuned `gradle.properties` for 8 GB host RAM (`org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8`, `kotlin.daemon.jvm.options=-Xmx2g`, `org.gradle.workers.max=2`, `org.gradle.parallel=false`, `org.gradle.caching=true`).
+4. **iCloud `Documents/` Gradle Hang & RAM Contention** — moved repository from `~/Documents/Kumbh/BxB` to `~/Developer/BxB`, verified `0` `* 2*` duplicate files, and tuned `gradle.properties` for 8 GB host RAM (`org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8`, `kotlin.daemon.jvm.options=-Xmx2g`, `org.gradle.workers.max=2`, `org.gradle.parallel=false`, `org.gradle.caching=true`).
 
 ---
 

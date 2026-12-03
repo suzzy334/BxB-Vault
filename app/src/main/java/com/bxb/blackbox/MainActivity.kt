@@ -50,10 +50,10 @@ import com.bxb.blackbox.ui.screens.AddCardScreen
 import com.bxb.blackbox.ui.screens.CardDetailScreen
 import com.bxb.blackbox.ui.screens.CardsPinGateScreen
 import com.bxb.blackbox.ui.screens.CardsSectionScreen
-import com.bxb.blackbox.ui.screens.Gate1PinScreen
-import com.bxb.blackbox.ui.screens.Gate2VaultAuthScreen
+import com.bxb.blackbox.ui.screens.LegacyVaultMigrationScreen
 import com.bxb.blackbox.ui.screens.OnboardingScreen
 import com.bxb.blackbox.ui.screens.OpeningSealScreen
+import com.bxb.blackbox.ui.screens.PinLoginScreen
 import com.bxb.blackbox.ui.screens.SectionListScreen
 import com.bxb.blackbox.ui.screens.TemplatePickerScreen
 import com.bxb.blackbox.ui.screens.TransferRouteScreen
@@ -293,7 +293,6 @@ class MainActivity : AppCompatActivity() {
                                 OnboardingScreen(
                                     sessionState = sessionState,
                                     authState = authState,
-                                    onGeneratePassphrase = authViewModel::generateOnboardingPassphrase,
                                     onSetupComplete = authViewModel::completeOnboardingSetup,
                                     onConfirmRecoverySaved = authViewModel::confirmRecoveryCodeSavedAndEnterVault,
                                     onEmergencyWipeReset = transferViewModel::wipeEntireVaultPermanently,
@@ -303,22 +302,23 @@ class MainActivity : AppCompatActivity() {
                                 )
                             }
 
-                            sessionState.lockStage == LockStage.GATE1_PIN -> {
-                                Gate1PinScreen(
+                            sessionState.lockStage == LockStage.LEGACY_MIGRATION -> {
+                                LegacyVaultMigrationScreen(
                                     sessionState = sessionState,
                                     authState = authState,
-                                    onDigit = authViewModel::appendGate1Digit,
-                                    onBackspace = authViewModel::backspaceGate1,
-                                    onClear = authViewModel::clearGate1
+                                    onMigrate = authViewModel::migrateLegacyVaultWithPassword,
+                                    onResetVault = transferViewModel::wipeEntireVaultPermanently
                                 )
                             }
 
-                            sessionState.lockStage == LockStage.GATE2_VAULT_AUTH -> {
-                                Gate2VaultAuthScreen(
+                            sessionState.lockStage == LockStage.PIN_LOGIN -> {
+                                PinLoginScreen(
                                     sessionState = sessionState,
                                     authState = authState,
-                                    onTriggerBiometric = authViewModel::triggerGate2Biometric,
-                                    onSubmitPassword = authViewModel::submitGate2Password,
+                                    onDigit = authViewModel::appendLoginPinDigit,
+                                    onBackspace = authViewModel::backspaceLoginPin,
+                                    onClear = authViewModel::clearLoginPin,
+                                    onTriggerBiometric = authViewModel::triggerBiometricLogin,
                                     onOpenRecoveryDialog = authViewModel::setRecoveryDialogVisible,
                                     onSubmitRecoveryCode = authViewModel::submitRecoveryCodeUnlock
                                 )
@@ -386,6 +386,7 @@ class MainActivity : AppCompatActivity() {
                                                 onSetAutoLock = transferViewModel::setAutoLockTimeout,
                                                 onSetSensorShield = transferViewModel::setSensorShieldEnabled,
                                                 onSetReminders = transferViewModel::setRemindersEnabled,
+                                                onReenableBiometric = authViewModel::reenableBiometricFromUnlockedSession,
                                                 onWipeVaultPermanently = transferViewModel::wipeEntireVaultPermanently
                                             )
                                         }

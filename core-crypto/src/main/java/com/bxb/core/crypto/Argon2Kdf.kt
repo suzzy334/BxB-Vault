@@ -94,12 +94,12 @@ object AndroidArgon2Engine : Argon2Engine {
 }
 
 /**
- * Calibrates Argon2id parameters toward ~400–800 ms on the target hardware,
+ * Calibrates Argon2id parameters toward ~600–900 ms on the target hardware (A17),
  * starting at 64 MiB / 3 iterations / parallelism 1.
  */
 object Argon2Calibrator {
-    const val TARGET_MIN_MS = 400L
-    const val TARGET_MAX_MS = 800L
+    const val TARGET_MIN_MS = 600L
+    const val TARGET_MAX_MS = 900L
 
     fun calibrate(
         measureMs: (Argon2Params) -> Long
@@ -115,14 +115,15 @@ object Argon2Calibrator {
         if (baselineElapsed < TARGET_MIN_MS) {
             // Fast CPU: raise iterations first up to 6, keeping memory responsive
             var nextIter = current.iterations
+            var measured = baselineElapsed
             while (nextIter < 6) {
                 nextIter++
                 val candidate = current.copy(iterations = nextIter)
-                val t = measureMs(candidate)
+                measured = measureMs(candidate)
                 current = candidate
-                if (t >= TARGET_MIN_MS) break
+                if (measured >= TARGET_MIN_MS) break
             }
-            if (measureMs(current) < TARGET_MIN_MS && current.memoryKib * 2 <= 131_072) {
+            if (measured < TARGET_MIN_MS && current.memoryKib * 2 <= 131_072) {
                 val steppedMem = current.copy(memoryKib = current.memoryKib * 2)
                 if (measureMs(steppedMem) <= TARGET_MAX_MS + 150L) {
                     current = steppedMem
@@ -131,7 +132,7 @@ object Argon2Calibrator {
             return current
         }
 
-        // Slow hardware (> 800 ms): reduce iterations down to MIN_ITERATIONS before halving memory to 32 MiB
+        // Slow hardware (> 900 ms): reduce iterations down to MIN_ITERATIONS before halving memory to 32 MiB
         if (current.iterations > Argon2Params.MIN_ITERATIONS) {
             val reducedIter = current.copy(iterations = Argon2Params.MIN_ITERATIONS)
             if (measureMs(reducedIter) <= TARGET_MAX_MS) return reducedIter

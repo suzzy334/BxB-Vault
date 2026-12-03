@@ -37,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,9 +46,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,11 +65,11 @@ import com.bxb.blackbox.ui.still.StillMotion
 import com.bxb.blackbox.ui.still.StillPinDotsRow
 import com.bxb.blackbox.ui.still.StillPrimaryButton
 import com.bxb.blackbox.ui.still.StillSecondaryButton
+import com.bxb.blackbox.ui.still.StillSecretOutlinedField
 import com.bxb.blackbox.ui.still.StillSecureKeypad
 import com.bxb.blackbox.ui.still.StillSurfaceCard
 import com.bxb.blackbox.ui.viewmodel.AuthUiState
 import com.bxb.blackbox.ui.viewmodel.SessionUiState
-import com.bxb.core.cards.PassphraseGenerator
 import com.bxb.core.crypto.AuthSecurityMode
 import com.bxb.core.crypto.BiometricHardwareStatus
 import kotlinx.coroutines.delay
@@ -80,9 +78,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Minimal Luxury cinematic B×B vault-seal opening sequence:
- * Concentric mechanical iris rings align, central obsidian monolith tilts upright with specular
- * champagne-terracotta sheen sweep, and tracked ivory wordmark rises cleanly.
+ * Minimal Luxury opening seal sequence (data-free per A5/A12).
+ * Full AN-01 Stamp-Forge + AN-02 Opening Seal land in step V2.
  */
 @Composable
 fun OpeningSealScreen(
@@ -164,7 +161,6 @@ fun OpeningSealScreen(
                     val rOuter = size.minDimension * 0.45f
                     val rMid = size.minDimension * 0.37f
 
-                    // Expanding luxury hairline acoustic wave on seal lock
                     if (pulse > 0f && pulse < 1f) {
                         drawCircle(
                             color = colors.accent.copy(alpha = (1f - pulse) * 0.35f),
@@ -174,7 +170,6 @@ fun OpeningSealScreen(
                         )
                     }
 
-                    // Outer ivory ring & 24 precision Swiss chronograph ticks
                     drawCircle(
                         color = colors.borderStrong.copy(alpha = 0.65f * p),
                         radius = rOuter,
@@ -205,7 +200,6 @@ fun OpeningSealScreen(
                         }
                     }
 
-                    // Counter-rotating champagne terracotta calibration arcs
                     drawArc(
                         color = colors.accent.copy(alpha = p),
                         startAngle = -90f + p * 45f,
@@ -226,7 +220,6 @@ fun OpeningSealScreen(
                     )
                 }
 
-                // 3D spring-tilting NeoPOP obsidian vault monolith with diagonal sheen
                 val m = monolithPop.value.coerceAtLeast(0.01f)
                 val sx = sheenSweep.value
                 Box(
@@ -311,25 +304,28 @@ fun OpeningSealScreen(
     }
 }
 
+/**
+ * A17 Onboarding: 6-digit PIN setup -> Confirm PIN -> Biometric & Lock Mode (Fast / Strict) -> Recovery Code.
+ * Zero Vault Password fields.
+ */
 @Composable
 fun OnboardingScreen(
     sessionState: SessionUiState,
     authState: AuthUiState,
-    onGeneratePassphrase: () -> String,
-    onSetupComplete: (FragmentActivity, CharArray, CharArray, AuthSecurityMode, Boolean) -> Unit,
+    onSetupComplete: (FragmentActivity?, CharArray, AuthSecurityMode, Boolean) -> Unit,
     onConfirmRecoverySaved: () -> Unit,
     onEmergencyWipeReset: () -> Unit,
     onCopyRecoveryCode: (String) -> Unit
 ) {
     val colors = LocalStillColors.current
-    val activity = LocalActivity.current as FragmentActivity
-    var step by remember { mutableIntStateOf(0) }
-    var pinInput by remember { mutableStateOf("") }
-    var passwordInput by remember { mutableStateOf("") }
-    var confirmPasswordInput by remember { mutableStateOf("") }
+    val activity = LocalActivity.current as? FragmentActivity
+    var step by remember { mutableIntStateOf(0) } // 0 = create PIN, 1 = confirm PIN, 2 = biometric/mode
+    var firstPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var mismatchTrigger by remember { mutableIntStateOf(0) }
     val bioReady = sessionState.biometricStatus == BiometricHardwareStatus.Ready
-    var maximumModeSelected by remember(bioReady) { mutableStateOf(bioReady) }
     var enableBiometrics by remember(bioReady) { mutableStateOf(bioReady) }
+    var strictModeSelected by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
     var showAirgapSheet by remember { mutableStateOf(false) }
 
@@ -363,14 +359,14 @@ fun OnboardingScreen(
                 fontWeight = FontWeight.Bold
             )
             Text(
-                text = "BxB (Blackbox) operates 100% offline. Keep this offline recovery code in a physical ledger or safe location.",
+                text = "BxB operates 100% offline. Keep this 20-character Recovery Code offline in case you forget your PIN or change phone biometrics.",
                 color = colors.inkSecondary,
                 fontSize = 13.sp,
                 lineHeight = 19.sp
             )
             StillSurfaceCard(backgroundColor = colors.accentSoft, borderColor = colors.accent, extruded = true) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("ONE-TIME RECOVERY CODE", color = colors.accent, style = MonoTabularStyle, fontSize = 10.sp)
+                    Text("SLOT R · OFFLINE RECOVERY CODE", color = colors.accentText, style = MonoTabularStyle, fontSize = 10.sp)
                     Text(
                         text = code,
                         color = colors.ink,
@@ -447,7 +443,7 @@ fun OnboardingScreen(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            repeat(2) { i ->
+            repeat(3) { i ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -460,9 +456,9 @@ fun OnboardingScreen(
 
         when (step) {
             0 -> {
-                Text("Step 1 · Opening PIN", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Step 1 · Create 6-Digit PIN", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "6-digit opening PIN. Encrypted on this device.",
+                    text = "Bound to device Keystore hardware. Encrypted on this device.",
                     color = colors.inkSecondary,
                     fontSize = 13.sp
                 )
@@ -474,93 +470,109 @@ fun OnboardingScreen(
                     ) {
                         StillPinDotsRow(
                             length = 6,
-                            filled = pinInput.length,
-                            errorTrigger = authState.pinErrorTrigger,
-                            isError = false
+                            filled = firstPin.length,
+                            errorTrigger = mismatchTrigger,
+                            isError = localError != null
                         )
                         StillSecureKeypad(
-                            onDigit = { ch -> if (pinInput.length < 6) pinInput += ch },
-                            onBackspace = { if (pinInput.isNotEmpty()) pinInput = pinInput.dropLast(1) },
-                            onClearAll = { pinInput = "" }
+                            onDigit = { ch ->
+                                if (firstPin.length < 6) {
+                                    val next = firstPin + ch
+                                    firstPin = next
+                                    localError = null
+                                    if (next.length == 6) {
+                                        step = 1
+                                    }
+                                }
+                            },
+                            onBackspace = { if (firstPin.isNotEmpty()) firstPin = firstPin.dropLast(1) },
+                            onClearAll = { firstPin = "" }
                         )
                     }
                 }
                 if (localError != null) {
                     Text(localError!!, color = colors.crimson, fontSize = 12.sp)
                 }
-                StillPrimaryButton(
-                    text = "Next · Seal Password",
-                    enabled = pinInput.length == 6,
+            }
+
+            1 -> {
+                Text("Step 2 · Confirm 6-Digit PIN", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Re-enter your 6-digit vault PIN to verify.",
+                    color = colors.inkSecondary,
+                    fontSize = 13.sp
+                )
+                StillSurfaceCard {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        StillPinDotsRow(
+                            length = 6,
+                            filled = confirmPin.length,
+                            errorTrigger = mismatchTrigger,
+                            isError = localError != null
+                        )
+                        StillSecureKeypad(
+                            onDigit = { ch ->
+                                if (confirmPin.length < 6) {
+                                    val next = confirmPin + ch
+                                    confirmPin = next
+                                    localError = null
+                                    if (next.length == 6) {
+                                        if (next == firstPin) {
+                                            step = 2
+                                        } else {
+                                            mismatchTrigger++
+                                            confirmPin = ""
+                                            localError = "PINs did not match. Try again."
+                                        }
+                                    }
+                                }
+                            },
+                            onBackspace = { if (confirmPin.isNotEmpty()) confirmPin = confirmPin.dropLast(1) },
+                            onClearAll = { confirmPin = "" }
+                        )
+                    }
+                }
+                if (localError != null) {
+                    Text(localError!!, color = colors.crimson, fontSize = 12.sp)
+                }
+                StillSecondaryButton(
+                    text = "Change First PIN",
                     onClick = {
+                        firstPin = ""
+                        confirmPin = ""
                         localError = null
-                        step = 1
+                        step = 0
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             else -> {
-                Text("Step 2 · Vault Seal Password", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                Text("Step 3 · Biometric Seal", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    text = "Derives your local Vault Master Key.",
+                    text = "BxB uses Android Class 3 biometrics to guard Slot B and never stores raw fingerprints.",
                     color = colors.inkSecondary,
                     fontSize = 13.sp
                 )
 
-                val strengthScore = remember(passwordInput) { PassphraseGenerator.evaluateStrengthScore(passwordInput) }
-
                 StillSurfaceCard {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        com.bxb.blackbox.ui.still.StillSecretOutlinedField(
-                            value = passwordInput,
-                            onValueChange = { passwordInput = it; localError = null },
-                            label = "Vault Password (min 8 chars)",
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Strength: $strengthScore%",
-                                style = MonoTabularStyle,
-                                color = if (strengthScore >= 60) colors.sage else colors.accentText,
-                                fontSize = 11.sp
-                            )
-                            Text(
-                                text = "Suggest Passphrase",
-                                color = colors.accentText,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.clickable {
-                                    val generated = onGeneratePassphrase()
-                                    passwordInput = generated
-                                    confirmPasswordInput = generated
-                                }
-                            )
-                        }
-                        com.bxb.blackbox.ui.still.StillSecretOutlinedField(
-                            value = confirmPasswordInput,
-                            onValueChange = { confirmPasswordInput = it; localError = null },
-                            label = "Confirm Password",
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        HorizontalDivider(color = colors.border)
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Class 3 Biometrics", color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Class 3 Biometric", color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     text = when (sessionState.biometricStatus) {
-                                        BiometricHardwareStatus.Ready -> "Hardware fingerprint ready"
-                                        BiometricHardwareStatus.NoneEnrolled -> "No strong biometrics enrolled"
-                                        BiometricHardwareStatus.Unavailable -> "Biometric sensor unavailable"
+                                        BiometricHardwareStatus.Ready -> "Invalidates automatically if new device fingerprints are enrolled"
+                                        BiometricHardwareStatus.NoneEnrolled -> "No strong biometric enrolled in OS Settings"
+                                        BiometricHardwareStatus.Unavailable -> "Biometric hardware unavailable"
                                     },
                                     color = colors.inkSecondary,
                                     fontSize = 11.sp
@@ -568,38 +580,45 @@ fun OnboardingScreen(
                             }
                             StillDetentToggle(
                                 checked = enableBiometrics && bioReady,
-                                onCheckedChange = { if (bioReady) enableBiometrics = it }
+                                onCheckedChange = {
+                                    if (bioReady) {
+                                        enableBiometrics = it
+                                        if (!it) strictModeSelected = false
+                                    }
+                                }
                             )
                         }
 
                         if (bioReady && enableBiometrics) {
+                            HorizontalDivider(color = colors.border)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(colors.bgSubtle)
-                                    .border(1.dp, if (maximumModeSelected) colors.accent else colors.border, RoundedCornerShape(10.dp))
-                                    .clickable { maximumModeSelected = !maximumModeSelected }
+                                    .border(1.dp, if (!strictModeSelected) colors.accent else colors.border, RoundedCornerShape(10.dp))
+                                    .clickable { strictModeSelected = false }
                                     .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = if (maximumModeSelected) "Maximum Mode (Dual-Factor · Default)" else "Standard Mode (Either Factor)",
-                                        color = colors.ink,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = if (maximumModeSelected) {
-                                            "Requires BOTH registered fingerprint + Vault Password."
-                                        } else {
-                                            "Unlocks with Vault Password OR registered biometric."
-                                        },
-                                        color = colors.inkSecondary,
-                                        fontSize = 11.sp
-                                    )
+                                Column {
+                                    Text("Fast Mode (Default)", color = colors.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Unlock with 6-digit PIN OR Class 3 biometric.", color = colors.inkSecondary, fontSize = 11.sp)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.bgSubtle)
+                                    .border(1.dp, if (strictModeSelected) colors.accent else colors.border, RoundedCornerShape(10.dp))
+                                    .clickable { strictModeSelected = true }
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text("Strict Mode", color = colors.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Requires BOTH 6-digit PIN and Class 3 biometric.", color = colors.inkSecondary, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -612,31 +631,21 @@ fun OnboardingScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StillSecondaryButton("Back", onClick = { step = 0 }, modifier = Modifier.weight(1f))
+                    StillSecondaryButton("Back", onClick = { confirmPin = ""; step = 1 }, modifier = Modifier.weight(1f))
                     StillPrimaryButton(
                         text = if (authState.isBusy) "Calibrating..." else "Create Vault",
                         enabled = !authState.isBusy,
                         accentFill = true,
                         onClick = {
-                            if (passwordInput.length < 8) {
-                                localError = "Use at least 8 characters for Vault Password."
-                                return@StillPrimaryButton
-                            }
-                            if (passwordInput != confirmPasswordInput) {
-                                localError = "Vault passwords do not match."
-                                return@StillPrimaryButton
-                            }
-                            val pinChars = pinInput.toCharArray()
-                            val pwChars = passwordInput.toCharArray()
-                            pinInput = ""
-                            passwordInput = ""
-                            confirmPasswordInput = ""
-                            val mode = if (maximumModeSelected && enableBiometrics && bioReady) {
+                            val pinChars = firstPin.toCharArray()
+                            firstPin = ""
+                            confirmPin = ""
+                            val mode = if (strictModeSelected && enableBiometrics && bioReady) {
                                 AuthSecurityMode.MAXIMUM
                             } else {
                                 AuthSecurityMode.STANDARD
                             }
-                            onSetupComplete(activity, pinChars, pwChars, mode, enableBiometrics && bioReady)
+                            onSetupComplete(activity, pinChars, mode, enableBiometrics && bioReady)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -646,117 +655,41 @@ fun OnboardingScreen(
     }
 }
 
+/**
+ * A17 Unified Login Screen: 6-digit PIN keypad (plunk keys + AN-04 dots) + Class 3 Biometric button only.
+ */
 @Composable
-fun Gate1PinScreen(
+fun PinLoginScreen(
     sessionState: SessionUiState,
     authState: AuthUiState,
-    onDigit: (Char) -> Unit,
+    onDigit: (Char, FragmentActivity?) -> Unit,
     onBackspace: () -> Unit,
-    onClear: () -> Unit
-) {
-    val colors = LocalStillColors.current
-    var showAirgapSheet by remember { mutableStateOf(false) }
-
-    if (showAirgapSheet) {
-        LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.bg)
-            .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BxBMarkBadge()
-            StillLocalOnlyPill(
-                riskAlert = sessionState.tamperReport.hasAnyRisk,
-                onClick = { showAirgapSheet = true }
-            )
-        }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StillSurfaceCard(padding = 14.dp, cornerRadius = 16.dp, extruded = true) {
-                StillIcon(glyph = StillGlyph.LOCK_DETENT, contentDescription = null, size = 24.dp, filled = true, tint = colors.ink)
-            }
-            Text("Unseal vault", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text(
-                text = if (authState.lockoutRemainingSeconds > 0L) {
-                    "Security cooldown · ${authState.lockoutRemainingSeconds}s"
-                } else {
-                    "6-digit opening PIN"
-                },
-                color = if (authState.lockoutRemainingSeconds > 0L) colors.crimson else colors.inkSecondary,
-                fontSize = 12.sp
-            )
-            Spacer(Modifier.height(4.dp))
-            StillPinDotsRow(
-                length = 6,
-                filled = authState.gate1PinInput.length,
-                errorTrigger = authState.pinErrorTrigger,
-                isError = authState.gateErrorMessage != null
-            )
-            if (authState.gateErrorMessage != null) {
-                Text(
-                    text = authState.gateErrorMessage,
-                    color = colors.crimson,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            StillSecureKeypad(
-                onDigit = onDigit,
-                onBackspace = onBackspace,
-                onClearAll = onClear
-            )
-            Text(
-                text = "BIOMETRIC READY AT GATE 2",
-                color = colors.inkTertiary,
-                style = MonoTabularStyle,
-                fontSize = 9.sp,
-                letterSpacing = 0.7.sp
-            )
-        }
-    }
-}
-
-@Composable
-fun Gate2VaultAuthScreen(
-    sessionState: SessionUiState,
-    authState: AuthUiState,
-    onTriggerBiometric: (FragmentActivity) -> Unit,
-    onSubmitPassword: (CharArray) -> Unit,
+    onClear: () -> Unit,
+    onTriggerBiometric: (FragmentActivity?) -> Unit,
     onOpenRecoveryDialog: (Boolean) -> Unit,
     onSubmitRecoveryCode: (CharArray) -> Unit
 ) {
     val colors = LocalStillColors.current
-    val activity = LocalActivity.current as FragmentActivity
-    var passwordInput by remember { mutableStateOf("") }
+    val activity = LocalActivity.current as? FragmentActivity
+    var showAirgapSheet by remember { mutableStateOf(false) }
     var recoveryInput by remember { mutableStateOf("") }
+    var autoBioTriggered by remember { mutableStateOf(false) }
 
-    LaunchedEffect(sessionState.biometricEnabled, authState.awaitingPasswordAfterBiometric) {
-        if (sessionState.biometricEnabled &&
-            !authState.awaitingPasswordAfterBiometric &&
-            !authState.bioInvalidatedRecoveryPrompt &&
-            authState.lockoutRemainingSeconds == 0L
-        ) {
+    val bioCanTrigger = sessionState.biometricEnabled &&
+        !sessionState.biometricInvalidated &&
+        !authState.bioInvalidatedPrompt &&
+        !authState.awaitingPinAfterBiometric &&
+        authState.lockoutRemainingSeconds == 0L
+
+    LaunchedEffect(bioCanTrigger, sessionState.authSecurityMode, authState.awaitingBiometricSecondFactor) {
+        if (bioCanTrigger && (!autoBioTriggered || authState.awaitingBiometricSecondFactor)) {
+            autoBioTriggered = true
             onTriggerBiometric(activity)
         }
+    }
+
+    if (showAirgapSheet) {
+        LocalOnlyVerificationSheet(onDismiss = { showAirgapSheet = false })
     }
 
     if (authState.recoveryDialogVisible) {
@@ -788,7 +721,7 @@ fun Gate2VaultAuthScreen(
                         onSubmitRecoveryCode(chars)
                     }
                 ) {
-                    Text("Recover Vault", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text("Recover Vault", color = colors.accentText, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
@@ -799,12 +732,19 @@ fun Gate2VaultAuthScreen(
         )
     }
 
+    val modeLabel = if (sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM) {
+        "STRICT · PIN + BIOMETRIC"
+    } else {
+        "FAST · PIN OR BIOMETRIC"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.bg)
             .safeDrawingPadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(
@@ -813,97 +753,243 @@ fun Gate2VaultAuthScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             BxBMarkBadge()
-            Text(
-                text = if (sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM) "2-FACTOR SEAL" else "STANDARD SEAL",
-                color = colors.accent,
-                style = MonoTabularStyle,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold
+            StillLocalOnlyPill(
+                riskAlert = sessionState.tamperReport.hasAnyRisk,
+                onClick = { showAirgapSheet = true }
             )
         }
 
-        StillSurfaceCard(padding = 20.dp, extruded = true) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = if (authState.awaitingPasswordAfterBiometric) {
-                        "Enter Vault Password"
-                    } else if (sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM) {
-                        "Fingerprint Verified Check"
-                    } else {
-                        "Unseal Vault Password"
-                    },
-                    color = colors.ink,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            StillSurfaceCard(padding = 14.dp, cornerRadius = 16.dp, extruded = true) {
+                StillIcon(glyph = StillGlyph.LOCK_DETENT, contentDescription = null, size = 24.dp, filled = true, tint = colors.ink)
+            }
+            Text(
+                text = when {
+                    authState.awaitingPinAfterBiometric -> "Biometric verified · Enter PIN"
+                    authState.awaitingBiometricSecondFactor -> "PIN verified · Confirm biometric"
+                    else -> "Unseal vault"
+                },
+                color = colors.ink,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = modeLabel,
+                color = colors.accentText,
+                style = MonoTabularStyle,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.7.sp
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Box(modifier = Modifier.testTag("pinDotsRow")) {
+                StillPinDotsRow(
+                    length = 6,
+                    filled = authState.pinInput.length,
+                    errorTrigger = authState.pinErrorTrigger,
+                    isError = authState.gateErrorMessage != null,
+                    isSuccess = authState.pinSuccess
                 )
-                Text(
-                    text = if (authState.awaitingPasswordAfterBiometric) {
-                        "Hardware fingerprint confirmed. Enter your Vault Password."
-                    } else if (sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM && sessionState.biometricEnabled) {
-                        "Step 1 of 2 · Confirm registered Class 3 biometric."
-                    } else {
-                        "Unlock with Vault Password or registered fingerprint."
-                    },
-                    color = colors.inkSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
+            }
 
-                if (sessionState.biometricEnabled && !authState.awaitingPasswordAfterBiometric) {
-                    StillPrimaryButton(
-                        text = "Verify Biometric",
-                        glyph = StillGlyph.BIOMETRIC,
-                        accentFill = sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM,
-                        enabled = !authState.isBusy && authState.lockoutRemainingSeconds == 0L,
-                        onClick = { onTriggerBiometric(activity) }
-                    )
-                }
-
-                if (sessionState.authSecurityMode != AuthSecurityMode.MAXIMUM || authState.awaitingPasswordAfterBiometric) {
-                    com.bxb.blackbox.ui.still.StillSecretOutlinedField(
-                        value = passwordInput,
-                        onValueChange = { passwordInput = it },
-                        label = "Vault Password",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    StillPrimaryButton(
-                        text = if (authState.isBusy) "Deriving Key..." else "Unseal Vault",
-                        enabled = passwordInput.isNotEmpty() && !authState.isBusy && authState.lockoutRemainingSeconds == 0L,
-                        onClick = {
-                            val chars = passwordInput.toCharArray()
-                            passwordInput = ""
-                            onSubmitPassword(chars)
-                        }
-                    )
-                }
-
-                if (authState.lockoutRemainingSeconds > 0L) {
+            if (authState.lockoutRemainingSeconds > 0L) {
+                val total = authState.lockoutTotalSeconds.coerceAtLeast(1L)
+                val fraction = (authState.lockoutRemainingSeconds.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(0.72f)
+                ) {
                     Text(
-                        text = "Too many attempts. Wait ${authState.lockoutRemainingSeconds}s.",
+                        text = "Cooldown · ${authState.lockoutRemainingSeconds}s",
                         color = colors.crimson,
-                        fontSize = 12.sp
+                        style = MonoTabularStyle,
+                        fontSize = 11.sp
                     )
-                } else if (authState.gateErrorMessage != null) {
-                    Text(authState.gateErrorMessage, color = colors.crimson, fontSize = 12.sp)
+                    // AN-04 thin terracotta lockout countdown line
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(colors.bgSubtle)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .height(3.dp)
+                                .background(colors.accent)
+                        )
+                    }
+                }
+            } else if (authState.gateErrorMessage != null) {
+                Text(
+                    text = authState.gateErrorMessage,
+                    color = colors.crimson,
+                    fontSize = 12.sp
+                )
+            } else if (sessionState.biometricInvalidated || authState.bioInvalidatedPrompt) {
+                Text(
+                    text = if (sessionState.authSecurityMode == AuthSecurityMode.MAXIMUM) {
+                        "Biometrics changed · Use Recovery Code"
+                    } else {
+                        "Biometrics changed · Enter PIN then re-enroll"
+                    },
+                    color = colors.accentText,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (sessionState.biometricEnabled && !sessionState.biometricInvalidated && !authState.awaitingPinAfterBiometric) {
+                StillSecondaryButton(
+                    text = if (authState.awaitingBiometricSecondFactor) "Tap to Verify Biometric" else "Unlock with Biometric",
+                    glyph = StillGlyph.BIOMETRIC,
+                    enabled = !authState.isBusy && authState.lockoutRemainingSeconds == 0L,
+                    onClick = { onTriggerBiometric(activity) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            StillSecureKeypad(
+                onDigit = { ch -> onDigit(ch, activity) },
+                onBackspace = onBackspace,
+                enabled = !authState.isBusy && authState.lockoutRemainingSeconds == 0L,
+                onClearAll = if (!bioCanTrigger) onClear else null,
+                onBiometricShortcut = if (bioCanTrigger) ({ onTriggerBiometric(activity) }) else null
+            )
+
+            Text(
+                text = if (authState.bioInvalidatedPrompt || sessionState.biometricInvalidated) {
+                    "Use Emergency Recovery Code →"
+                } else {
+                    "Use Emergency Recovery Code"
+                },
+                color = if (authState.bioInvalidatedPrompt || sessionState.biometricInvalidated) colors.accentText else colors.inkSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onOpenRecoveryDialog(true) }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+    }
+}
+
+/**
+ * One-time migration screen shown ONLY if a legacy pre-V1 password-based test vault exists.
+ */
+@Composable
+fun LegacyVaultMigrationScreen(
+    sessionState: SessionUiState,
+    authState: AuthUiState,
+    onMigrate: (FragmentActivity?, CharArray, CharArray, AuthSecurityMode, Boolean) -> Unit,
+    onResetVault: () -> Unit
+) {
+    val colors = LocalStillColors.current
+    val activity = LocalActivity.current as? FragmentActivity
+    var oldPassword by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+    val bioReady = sessionState.biometricStatus == BiometricHardwareStatus.Ready
+    var enableBio by remember(bioReady) { mutableStateOf(bioReady) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .safeDrawingPadding()
+            .padding(22.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        BxBMarkBadge()
+        Text("Update Unlock to 6-Digit PIN", color = colors.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text(
+            text = "Vault Password login was replaced by hardware-bound 6-digit PIN + Biometric (A17). Unlock once with your previous password to keep all records, or reset the test vault.",
+            color = colors.inkSecondary,
+            fontSize = 13.sp,
+            lineHeight = 19.sp
+        )
+
+        StillSurfaceCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StillSecretOutlinedField(
+                    value = oldPassword,
+                    onValueChange = { oldPassword = it; localError = null },
+                    label = "Previous Vault Password",
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = { s -> newPin = s.filter { it.isDigit() }.take(6); localError = null },
+                    label = { Text("New 6-digit Login PIN") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
+                )
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = { s -> confirmPin = s.filter { it.isDigit() }.take(6); localError = null },
+                    label = { Text("Confirm 6-digit PIN") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
+                )
+                if (bioReady) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Bind Class 3 Biometric", color = colors.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        StillDetentToggle(checked = enableBio, onCheckedChange = { enableBio = it })
+                    }
                 }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = if (authState.bioInvalidatedRecoveryPrompt) {
-                    "Biometric changed? Unlock with Recovery Code →"
-                } else {
-                    "Use Emergency Recovery Code"
-                },
-                color = if (authState.bioInvalidatedRecoveryPrompt) colors.accent else colors.inkSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.clickable { onOpenRecoveryDialog(true) }
-            )
+        val err = localError ?: authState.gateErrorMessage
+        if (err != null) {
+            Text(err, color = colors.crimson, fontSize = 12.sp)
         }
+
+        StillPrimaryButton(
+            text = if (authState.isBusy) "Migrating Key Slots..." else "Migrate to 6-Digit PIN",
+            accentFill = true,
+            enabled = !authState.isBusy,
+            onClick = {
+                if (oldPassword.isEmpty()) {
+                    localError = "Enter your previous password."
+                    return@StillPrimaryButton
+                }
+                if (newPin.length != 6 || newPin != confirmPin) {
+                    localError = "Enter matching 6-digit PINs."
+                    return@StillPrimaryButton
+                }
+                val pwChars = oldPassword.toCharArray()
+                val pinChars = newPin.toCharArray()
+                oldPassword = ""
+                newPin = ""
+                confirmPin = ""
+                onMigrate(activity, pwChars, pinChars, AuthSecurityMode.STANDARD, enableBio && bioReady)
+            }
+        )
+
+        StillGraduatedFrictionButton(
+            idleLabel = "Hold 0.85s to Reset Local Test Vault",
+            completedLabel = "Vault Reset",
+            onConfirmed = onResetVault
+        )
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import com.bxb.core.crypto.BiometricAuthHelper
 import com.bxb.core.crypto.CardsPinManager
 import com.bxb.core.crypto.DeviceSecurityScanner
+import com.bxb.core.crypto.KeystoreHardwareSecretProvider
 import com.bxb.core.crypto.KeystoreManager
 import com.bxb.core.crypto.SecureClipboardHelper
 import com.bxb.core.crypto.TinkPreferencesStore
@@ -17,9 +18,16 @@ class BxBCoreSdk(context: Context) {
     val keystoreManager = KeystoreManager(appContext)
     val biometricAuthHelper = BiometricAuthHelper(appContext)
     val preferencesStore = TinkPreferencesStore(appContext)
-    val securityRepository = VaultSecurityRepository(appContext, keystoreManager, preferencesStore)
+    val hwSecretProvider = KeystoreHardwareSecretProvider(keystoreManager, preferencesStore)
+    val securityRepository = VaultSecurityRepository(
+        context = appContext,
+        keystoreManager = keystoreManager,
+        preferencesStore = preferencesStore,
+        hwSecretProvider = hwSecretProvider
+    )
     val cardsPinManager = CardsPinManager(
         metadataStore = preferencesStore,
+        hwSecretProvider = hwSecretProvider,
         bootCountProvider = { securityRepository.currentBootCount() }
     )
     val vaultRepository = VaultRepository(appContext)
